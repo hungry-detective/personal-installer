@@ -12,7 +12,11 @@
     7. OBS Studio application + OBS config folder (unregisters locked camera DLLs)
 
   100% ZERO-CONFIG: Runs fully automated without any interactive Y/N prompts.
+
+  -KeepObs : skip step 7, so OBS Studio and its settings (your other scenes
+             and profiles) stay. Personal Installer's "Remove" uses this.
 #>
+param([switch]$KeepObs)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -27,7 +31,7 @@ function Is-Admin {
 if (-not (Is-Admin)) {
     Write-Host 'Requesting Administrator rights...' -ForegroundColor Yellow
     Start-Process powershell -Verb RunAs -Wait -ArgumentList `
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
+        (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"") + $(if ($KeepObs) { '-KeepObs' } else { @() }))
     exit 0
 }
 
@@ -277,6 +281,9 @@ Write-Host ''
 # STEP 7 - OBS Studio Application & Config Removal
 # ===========================================================================
 Write-Host '--- Step 7/7: OBS Studio Application & Config ---' -ForegroundColor Yellow
+if ($KeepObs) {
+    Write-Skip 'OBS Studio and its settings are kept (-KeepObs).'
+} else {
 $obsExePath   = "$env:ProgramFiles\obs-studio\bin\64bit\obs64.exe"
 $obsUninstall = "$env:ProgramFiles\obs-studio\uninstall.exe"
 $obsRoot      = "$env:ProgramFiles\obs-studio"
@@ -332,6 +339,7 @@ if (Test-Path $obsRoot) {
 if (Test-Path $obsConfigDir) {
     Write-Step 'Removing OBS AppData configuration folder...'
     Remove-FileIfExists $obsConfigDir
+}
 }
 Write-Host ''
 

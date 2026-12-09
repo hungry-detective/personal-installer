@@ -6,6 +6,7 @@
 
 use crate::config::{self, AppDef};
 use crate::engine::{self, Ctx, Event, Level, Phase, SearchHit};
+use crate::portable;
 use crate::tray;
 use crate::updater;
 use crate::worker::{self, Job};
@@ -13,7 +14,6 @@ use egui::{
     Align, Color32, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Pos2, Rect, ResizeDirection, RichText, Sense,
     Stroke, StrokeKind, Vec2, ViewportCommand,
 };
-use egui_extras::{Column, TableBuilder};
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -60,6 +60,16 @@ struct Settings {
     /// Where the OBS Mic Filter folder is, if chosen by hand.
     #[serde(default)]
     mic_dir: Option<String>,
+    /// Where your portable apps live.
+    #[serde(default)]
+    portable_dir: Option<String>,
+    /// Apps you unticked (kept unticked next time). IDM and qBittorrent start unticked.
+    #[serde(default = "default_unticked")]
+    unticked: Vec<String>,
+}
+
+fn default_unticked() -> Vec<String> {
+    vec!["Tonec.InternetDownloadManager".into(), "qBittorrent.qBittorrent".into()]
 }
 
 fn yes() -> bool {
@@ -68,7 +78,7 @@ fn yes() -> bool {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { dir: None, force: false, log_open: false, tray: true, auto_check: true, mic_dir: None }
+        Settings { dir: None, force: false, log_open: false, tray: true, auto_check: true, mic_dir: None, portable_dir: None, unticked: default_unticked() }
     }
 }
 
@@ -117,6 +127,7 @@ enum View {
     #[default]
     MyApps,
     Browse,
+    Portable,
     Mic,
 }
 
@@ -162,6 +173,11 @@ pub struct VibeApp {
     /// Detail panel for this row.
     info: Option<usize>,
     show_settings: bool,
+    portable_dir: PathBuf,
+    portable_checked: bool,
+    /// Icon textures for portable apps: (icon_rev, texture).
+    portable_tex: Vec<Option<(u32, egui::TextureHandle)>>,
+    unticked: Vec<String>,
     /// OBS mic filter: status, toolkit folder (None = not looked yet), chosen folder.
     mic: Option<engine::MicStatus>,
     mic_kit: Option<Option<PathBuf>>,
@@ -221,6 +237,10 @@ impl VibeApp {
             mic: None,
             mic_kit: None,
             mic_dir: settings.mic_dir.map(PathBuf::from),
+            portable_dir: settings.portable_dir.map(PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(portable::default_dir),
+            portable_checked: false,
+            portable_tex: vec![],
+            unticked: settings.unticked,
             confirm_mic_remove: false,
             tray_mode: settings.tray,
             auto_check: settings.auto_check,
@@ -251,6 +271,7 @@ impl VibeApp {
             .iter()
             .map(|a| {
                 let mut r = Row::new();
+                r.selected = !self.unticked.iter().any(|u| u.eq_ignore_ascii_case(&a.id));
                 if let Some(px) = engine::cached_icon(a) {
                     let img = egui::ColorImage::from_rgba_unmultiplied([32, 32], &px);
                     r.icon = Some(self.egui.load_texture(format!("icon-{}", a.id), img, egui::TextureOptions::LINEAR));
@@ -420,8 +441,8 @@ impl VibeApp {
         ui.horizontal_centered(|ui| {
             ui.add_space(12.0);
             logo(ui);
-            ui.add_space(2.0);
-            ui.label(RichText::new("Personal Installer").color(TEXT));
+            ui.add_space(4.0);
+            ui.label(RichText::new("Personal Installer").size(14.5).strong().color(TEXT));
             ui.add_space(6.0);
             let folder = self.dir.display().to_string();
             let idle = self.busy.is_none();
@@ -484,45 +505,48 @@ impl VibeApp {
     // ------------------------------------------------------------ header
 
     /// Stats on the left, actions on the right, all in one row.
-    fn header(&mut self, ui: &mut egui::Ui) {
-        let installed = self.rows.iter().filter(|r| matches!(r.installed, Some(Some(_)))).count();
-        let updates = self.rows.iter().zip(&self.apps).filter(|(r, a)| r.has_update(a)).count();
-        let missing = self.rows.iter().filter(|r| r.not_installed()).count();
-        let checked = match self.last_check {
-            _ if self.busy == Some("Checking status") => "checking…".to_string(),
-            None => "—".into(),
-            Some(t) => {
-                let m = t.elapsed().as_secs() / 60;
-                if m == 0 { "just now".into() } else if m < 60 { format!("{m} min ago") } else { format!("{} h ago", m / 60) }
-            }
-        };
+    /// One row: tabs on the left, the actions for My apps on the right.
+    fn list_header(&mut self, ui: &mut egui::Ui) {
         let idle = self.busy.is_none();
         let can = idle && self.rows.iter().any(|r| r.selected);
-
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            stat(ui, &installed.to_string(), "Installed", TEXT, true);
-            stat(ui, &updates.to_string(), "Updates", if updates > 0 { BLUE } else { TEXT }, true);
-            stat(ui, &missing.to_string(), "Missing", if missing > 0 { YELLOW } else { TEXT }, true);
-            stat(ui, &checked, "Last check", SOFT, false);
-
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let mine = format!("My apps  {}", self.rows.len());
+            if tab(ui, &mine, self.view == View::MyApps).clicked() {
+                self.view = View::MyApps;
+            }
+            if tab(ui, "Browse apps", self.view == View::Browse).clicked() {
+                self.view = View::Browse;
+            }
+            if tab(ui, "Portable apps", self.view == View::Portable).clicked() {
+                self.view = View::Portable;
+            }
+            if tab(ui, "Mic filter", self.view == View::Mic).clicked() {
+                self.view = View::Mic;
+                self.refresh_mic();
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if ui.add_enabled(idle, secondary("↻").min_size(Vec2::new(32.0, 30.0))).on_hover_text("Check versions again").clicked() {
+                if self.view != View::MyApps || self.apps.is_empty() {
+                    if let Some(t) = self.progress_text() {
+                        ui.label(RichText::new(t).size(12.0).color(SOFT));
+                    }
+                    return;
+                }
+                let checked = match self.last_check {
+                    None => "Not checked yet".to_string(),
+                    Some(t) => {
+                        let m = t.elapsed().as_secs() / 60;
+                        if m == 0 { "Checked just now".into() } else if m < 60 { format!("Checked {m} min ago") } else { format!("Checked {} h ago", m / 60) }
+                    }
+                };
+                if ui.add_enabled(idle, secondary("↻").min_size(Vec2::new(32.0, 30.0))).on_hover_text(format!("Check versions again\n{checked}")).clicked() {
                     self.start(Job::Refresh(None));
                 }
-                if ui
-                    .add_enabled(can, secondary("Install"))
-                    .on_hover_text("Install the selected apps that are not installed yet.")
-                    .clicked()
-                {
+                if ui.add_enabled(can, secondary("Install")).on_hover_text("Install the selected apps that are not installed yet.").clicked() {
                     self.start(Job::Install(self.selected(), self.force));
                 }
-                if ui
-                    .add_enabled(can, secondary("Update"))
-                    .on_hover_text("Download the newest installers into the folder. Installs nothing.")
-                    .clicked()
-                {
+                if ui.add_enabled(can, secondary("Update")).on_hover_text("Download the newest installers into the folder. Installs nothing.").clicked() {
                     self.start(Job::Update(self.selected()));
                 }
                 if self.busy.is_some() {
@@ -534,71 +558,79 @@ impl VibeApp {
                         self.cancel.store(true, Ordering::Relaxed);
                     }
                 } else {
-                    let primary = egui::Button::new(RichText::new("Update + Install").color(Color32::WHITE))
-                        .fill(ACCENT)
-                        .min_size(Vec2::new(116.0, 30.0));
-                    if ui
-                        .add_enabled(can, primary)
-                        .on_hover_text("Download newer installers, then install the selected apps that are missing.")
-                        .clicked()
-                    {
+                    let primary = egui::Button::new(RichText::new("Update + Install").color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(116.0, 30.0));
+                    if ui.add_enabled(can, primary).on_hover_text("Download newer installers, then install the selected apps that are missing.").clicked() {
                         self.start(Job::UpdateInstall(self.selected(), self.force));
                     }
                 }
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 ui.add_enabled(idle, egui::Checkbox::new(&mut self.force, RichText::new("Force").size(12.0).color(DIM)))
                     .on_hover_text("Reinstall apps even if they are already installed.");
             });
         });
     }
 
-    /// Tabs (My apps / Browse) on the left; live job text or selection shortcuts on the right.
-    fn list_header(&mut self, ui: &mut egui::Ui) {
+    /// "3/8 done · 2 downloading · 4.1 MB/s" while a job runs.
+    fn progress_text(&self) -> Option<String> {
+        let ((d, t, l), Some(_)) = (self.overall.as_ref()?, self.busy) else { return None };
+        let active: Vec<&Row> = self.rows.iter().filter(|r| r.speed > 0.0).collect();
+        Some(if active.is_empty() {
+            format!("{}/{} · {l}", (*d).min(*t), t)
+        } else {
+            let total: f32 = active.iter().map(|r| r.speed).sum();
+            format!("{}/{} done · {} downloading · {total:.1} MB/s", (*d).min(*t), t, active.len())
+        })
+    }
+
+    /// Select all + quick picks on the left, live progress on the right.
+    fn select_row(&mut self, ui: &mut egui::Ui) {
         let idle = self.busy.is_none();
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            let mine = format!("My apps  {}", self.rows.len());
-            if tab(ui, &mine, self.view == View::MyApps).clicked() {
-                self.view = View::MyApps;
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.add_space(2.0);
+            let mut all = !self.rows.is_empty() && self.rows.iter().all(|r| r.selected);
+            if round_check(ui, &mut all, idle).on_hover_text("Select all").changed() {
+                self.rows.iter_mut().for_each(|r| r.selected = all);
             }
-            if tab(ui, "Browse apps", self.view == View::Browse).clicked() {
-                self.view = View::Browse;
-            }
-            if tab(ui, "Mic filter", self.view == View::Mic).clicked() {
-                self.view = View::Mic;
-                self.refresh_mic();
+            ui.add_space(8.0);
+            let n_sel = self.rows.iter().filter(|r| r.selected).count();
+            ui.label(RichText::new(format!("{n_sel} selected")).size(12.0).color(DIM));
+            ui.add_space(10.0);
+            if idle {
+                let mut pick: Option<fn(&Row, &AppDef) -> bool> = None;
+                if ui.add(ghost_small("All")).clicked() {
+                    pick = Some(|_, _| true);
+                }
+                if ui.add(ghost_small("None")).clicked() {
+                    pick = Some(|_, _| false);
+                }
+                if ui.add(ghost_small("Missing")).clicked() {
+                    pick = Some(|r, _| r.not_installed());
+                }
+                if ui.add(ghost_small("Updates")).clicked() {
+                    pick = Some(|r, a| r.has_update(a));
+                }
+                if let Some(f) = pick {
+                    for (r, a) in self.rows.iter_mut().zip(&self.apps) {
+                        r.selected = f(r, a);
+                    }
+                }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if let (Some((d, t, l)), Some(_)) = (&self.overall, self.busy) {
-                    let active: Vec<&Row> = self.rows.iter().filter(|r| r.speed > 0.0).collect();
-                    let text = if active.is_empty() {
-                        format!("{}/{} · {l}", (*d).min(*t), t)
-                    } else {
-                        let total: f32 = active.iter().map(|r| r.speed).sum();
-                        format!("{}/{} done · {} downloading · {total:.1} MB/s", (*d).min(*t), t, active.len())
-                    };
-                    ui.label(RichText::new(text).size(12.0).color(SOFT));
-                } else if idle && self.view == View::MyApps {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    let mut pick: Option<fn(&Row, &AppDef) -> bool> = None;
-                    if ui.add(ghost_small("Updates")).clicked() {
-                        pick = Some(|r, a| r.has_update(a));
+                if let Some(t) = self.progress_text() {
+                    ui.label(RichText::new(t).size(12.0).color(SOFT));
+                } else {
+                    let updates = self.rows.iter().zip(&self.apps).filter(|(r, a)| r.has_update(a)).count();
+                    let missing = self.rows.iter().filter(|r| r.not_installed()).count();
+                    let mut parts = vec![];
+                    if updates > 0 {
+                        parts.push(format!("{updates} update{}", if updates == 1 { "" } else { "s" }));
                     }
-                    if ui.add(ghost_small("Missing")).clicked() {
-                        pick = Some(|r, _| r.not_installed());
+                    if missing > 0 {
+                        parts.push(format!("{missing} not installed"));
                     }
-                    if ui.add(ghost_small("None")).clicked() {
-                        pick = Some(|_, _| false);
-                    }
-                    if ui.add(ghost_small("All")).clicked() {
-                        pick = Some(|_, _| true);
-                    }
-                    let n_sel = self.rows.iter().filter(|r| r.selected).count();
-                    ui.label(RichText::new(format!("{n_sel} selected · select")).size(11.5).color(FAINT));
-                    if let Some(f) = pick {
-                        for (r, a) in self.rows.iter_mut().zip(&self.apps) {
-                            r.selected = f(r, a);
-                        }
+                    if !parts.is_empty() {
+                        ui.label(RichText::new(parts.join(" · ")).size(12.0).color(FAINT));
                     }
                 }
             });
@@ -607,76 +639,33 @@ impl VibeApp {
 
     // ------------------------------------------------------------ table
 
-    fn table(&mut self, ui: &mut egui::Ui) {
+    /// My apps as cards, as many per row as fit (3 at the normal size).
+    fn app_grid(&mut self, ui: &mut egui::Ui) {
         let idle = self.busy.is_none();
+        let open_info = self.info;
+        let mut remove = None;
+        let mut clicked_info = None;
         let apps = &self.apps;
         let rows = &mut self.rows;
-        let mut remove = None;
-        let open_info = self.info;
-        let mut clicked_info = None;
-        let mut all = !rows.is_empty() && rows.iter().all(|r| r.selected);
-        // Minimal list: tick, icon + name with a one-line version summary,
-        // status. Full version details live in the tooltip and the detail panel.
-        TableBuilder::new(ui)
-            .id_salt("apps_table")
-            .striped(false)
-            .resizable(false)
-            .auto_shrink(false)
-            .sense(Sense::hover())
-            .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::exact(28.0))
-            .column(Column::remainder().at_least(160.0).clip(true))
-            .column(Column::exact(150.0).clip(true))
-            .column(Column::exact(24.0))
-            .header(22.0, |mut h| {
-                h.col(|ui| {
-                    if round_check(ui, &mut all, idle).changed() {
-                        rows.iter_mut().for_each(|r| r.selected = all);
+        egui::ScrollArea::vertical().id_salt("apps_grid").auto_shrink(false).show(ui, |ui| {
+            let gap = 8.0;
+            let cols = ((ui.available_width() + gap) / 236.0).floor().max(1.0) as usize;
+            let card_w = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32).floor();
+            for (k, chunk) in apps.chunks(cols).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (off, app) in chunk.iter().enumerate() {
+                        let i = k * cols + off;
+                        match my_app_card(ui, card_w, i, app, &mut rows[i], idle, open_info == Some(i)) {
+                            CardAct::Info => clicked_info = Some(i),
+                            CardAct::Remove => remove = Some(i),
+                            CardAct::None => {}
+                        }
                     }
                 });
-                for title in ["APP", "STATUS", ""] {
-                    h.col(|ui| {
-                        ui.label(RichText::new(title).size(10.5).color(FAINT));
-                    });
-                }
-            })
-            .body(|mut body| {
-                for (i, app) in apps.iter().enumerate() {
-                    let r = &mut rows[i];
-                    body.row(44.0, |mut row| {
-                        row.col(|ui| {
-                            round_check(ui, &mut r.selected, idle);
-                        });
-                        let (_, name_resp) = row.col(|ui| {
-                            app_icon(ui, &app.name, r.icon.as_ref(), 26.0);
-                            ui.add_space(10.0);
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 1.0;
-                                let on = open_info == Some(i);
-                                let name = RichText::new(&app.name).size(13.5).color(if on { ACCENT_SOFT } else { TEXT });
-                                ui.add(egui::Label::new(name).truncate().selectable(false));
-                                let (text, color) = version_line(app, r);
-                                ui.add(egui::Label::new(RichText::new(text).size(11.5).color(color)).truncate().selectable(false));
-                            });
-                        });
-                        let resp = name_resp.interact(Sense::click());
-                        if resp.clicked() {
-                            clicked_info = Some(i);
-                        }
-                        resp.on_hover_text(version_tip(app, r)).on_hover_cursor(CursorIcon::PointingHand);
-                        row.col(|ui| status_cell(ui, i, app, r));
-                        let hovered = row.response().hovered();
-                        row.col(|ui| {
-                            // The remove button only shows on the hovered row.
-                            let col = if hovered { DIM } else { Color32::TRANSPARENT };
-                            let b = egui::Button::new(RichText::new("✕").size(11.0).color(col)).frame_when_inactive(false);
-                            if ui.add_enabled(idle, b).on_hover_text("Remove from your list").clicked() {
-                                remove = Some(i);
-                            }
-                        });
-                    });
-                }
-            });
+                ui.add_space(4.0);
+            }
+        });
         if remove.is_some() {
             self.confirm_remove = remove;
         }
@@ -715,10 +704,10 @@ impl VibeApp {
         }
         let searching = q.chars().count() >= 2;
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let edit = egui::TextEdit::singleline(&mut self.search.query)
-                .hint_text("⌕   Search any app, like firefox, 7zip or obs")
-                .desired_width(ui.available_width().min(420.0))
+                .hint_text("⌕   Search any app")
+                .desired_width(200.0)
                 .margin(Margin::symmetric(10, 6));
             let resp = ui.add(edit);
             if resp.changed() {
@@ -733,19 +722,17 @@ impl VibeApp {
             if searching && ui.add(ghost_small("Clear")).clicked() {
                 self.search.query.clear();
             }
-        });
-        ui.add_space(6.0);
-        if !searching {
-            ui.horizontal_wrapped(|ui| {
+            if !searching {
+                ui.add_space(8.0);
                 ui.spacing_mut().item_spacing.x = 4.0;
                 for (k, cat) in config::CATEGORIES.iter().enumerate() {
                     if chip(ui, cat, self.search.category == k).clicked() {
                         self.search.category = k;
                     }
                 }
-            });
-            ui.add_space(6.0);
-        }
+            }
+        });
+        ui.add_space(8.0);
 
         // Cards: (name, id, description, store)
         let items: Vec<(String, String, String, bool)> = if searching {
@@ -1072,6 +1059,69 @@ impl VibeApp {
     }
 
     /// One-click OBS voice setup: status, install/remove, and the filter chain.
+    fn portable_page(&mut self, ui: &mut egui::Ui) {
+        if !self.portable_checked {
+            self.portable_checked = true;
+            portable::refresh(self.portable_dir.clone());
+        }
+        let st = portable::state();
+        self.portable_tex.resize(st.len(), None);
+        for (k, s) in st.iter().enumerate() {
+            if let Some(px) = &s.icon {
+                if self.portable_tex[k].as_ref().is_none_or(|(rev, _)| *rev != s.icon_rev) {
+                    let img = egui::ColorImage::from_rgba_unmultiplied([32, 32], px);
+                    let t = self.egui.load_texture(format!("portable-{k}"), img, egui::TextureOptions::LINEAR);
+                    self.portable_tex[k] = Some((s.icon_rev, t));
+                }
+            }
+        }
+        let updates: Vec<usize> = st.iter().enumerate().filter(|(_, s)| s.has_update() && s.work.is_none()).map(|(k, _)| k).collect();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Your apps from GitHub, kept up to date").size(12.5).color(DIM));
+            ui.add_space(4.0);
+            let folder = self.portable_dir.display().to_string();
+            if ui.add(ghost_small(&shorten(&folder, 36))).on_hover_text(format!("{folder}\nClick to choose where portable apps go")).clicked() {
+                if let Some(d) = rfd::FileDialog::new().set_directory(&self.portable_dir).pick_folder() {
+                    self.portable_dir = d;
+                    portable::refresh(self.portable_dir.clone());
+                }
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                if ui.add(secondary("↻").min_size(Vec2::new(32.0, 30.0))).on_hover_text("Check for new versions").clicked() {
+                    portable::refresh(self.portable_dir.clone());
+                }
+                if !updates.is_empty() {
+                    let b = egui::Button::new(RichText::new(format!("Update all ({})", updates.len())).color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(0.0, 30.0));
+                    if ui.add(b).clicked() {
+                        for &k in &updates {
+                            portable::install(k, self.portable_dir.clone());
+                        }
+                    }
+                }
+            });
+        });
+        ui.add_space(8.0);
+        let dir = self.portable_dir.clone();
+        let tex = &self.portable_tex;
+        egui::ScrollArea::vertical().id_salt("portable_grid").auto_shrink(false).show(ui, |ui| {
+            let gap = 8.0;
+            let cols = ((ui.available_width() + gap) / 236.0).floor().max(1.0) as usize;
+            let card_w = ((ui.available_width() - gap * (cols as f32 - 1.0)) / cols as f32).floor();
+            for (row, chunk) in st.chunks(cols).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (off, s) in chunk.iter().enumerate() {
+                        let k = row * cols + off;
+                        let icon = tex.get(k).and_then(|t| t.as_ref().map(|(_, t)| t));
+                        portable_card(ui, card_w, k, s, icon, &dir);
+                    }
+                });
+                ui.add_space(4.0);
+            }
+        });
+    }
+
     fn mic_page(&mut self, ui: &mut egui::Ui) {
         if self.mic_kit.is_none() {
             self.refresh_mic();
@@ -1087,30 +1137,35 @@ impl VibeApp {
                     mic_glyph(ui, 44.0);
                     ui.add_space(8.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("OBS Mic Filter").size(17.0).color(TEXT));
+                        // Title with the setup status beside it.
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("OBS Mic Filter").size(17.0).color(TEXT));
+                            ui.add_space(10.0);
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            let s = st.clone().unwrap_or_default();
+                            let known = st.is_some();
+                            for (label, ok) in [("OBS Studio", s.obs), ("TDR plugins", s.plugins), ("VB-Cable", s.cable), ("Filter applied", s.applied)] {
+                                status_chip(ui, label, known.then_some(ok));
+                            }
+                        });
                         ui.label(RichText::new("Studio voice for OBS in one click: noise removal, EQ, compression and a safety limiter.").size(12.5).color(DIM));
                     });
                 });
                 ui.add_space(10.0);
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    let s = st.clone().unwrap_or_default();
-                    let known = st.is_some();
-                    for (label, ok) in [("OBS Studio", s.obs), ("TDR plugins", s.plugins), ("VB-Cable", s.cable), ("Filter applied", s.applied)] {
-                        status_chip(ui, label, known.then_some(ok));
-                    }
-                });
-                ui.add_space(12.0);
                 match &kit {
                     Some(k) => {
                         ui.horizontal(|ui| {
-                            let applied = st.as_ref().is_some_and(|s| s.applied);
-                            let label = if applied { "Reinstall mic filter" } else { "Install mic filter" };
+                            // Say what the click will do.
+                            let label = match &st {
+                                Some(s) if s.applied => "Reinstall mic filter",
+                                Some(s) if !s.obs => "Install OBS + mic filter",
+                                _ => "Install mic filter",
+                            };
                             let b = egui::Button::new(RichText::new(label).color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(0.0, 32.0));
                             if ui.add_enabled(idle, b).on_hover_text("Installs OBS if needed, the TDR plugins and VB-Cable, then sets up the Back Office profile with the filter chain").clicked() {
                                 action = Some(false);
                             }
-                            if ui.add_enabled(idle, secondary("Remove")).on_hover_text("Removes the Back Office scenes, profile, TDR plugins and VB-Cable. OBS itself stays.").clicked() {
+                            if ui.add_enabled(idle, secondary("Remove")).on_hover_text("Removes the Back Office scenes and profile, the TDR plugins and VB-Cable. OBS Studio and your other scenes stay.").clicked() {
                                 self.confirm_mic_remove = true;
                             }
                             if ui.add(ghost_small("Open folder")).clicked() {
@@ -1118,7 +1173,7 @@ impl VibeApp {
                             }
                         });
                         ui.add_space(4.0);
-                        faint(ui, "OBS closes and reopens during setup. Windows asks for administrator rights.");
+                        faint(ui, if self.admin { "OBS closes and reopens during setup." } else { "OBS closes and reopens during setup. Windows asks for administrator rights." });
                     }
                     None => {
                         ui.label(RichText::new("The \"OBS Mic Filter\" folder wasn't found.").color(YELLOW));
@@ -1174,7 +1229,7 @@ impl VibeApp {
                 ui.label(RichText::new("Remove the mic filter?").size(15.0).color(TEXT));
                 ui.add_space(2.0);
                 ui.label(
-                    RichText::new("Removes the Back Office scenes and profile, the TDR plugins and the VB-Cable driver. OBS Studio itself stays installed.")
+                    RichText::new("Removes the Back Office scenes and profile, the TDR plugins and the VB-Cable driver. OBS Studio and your other scenes and profiles stay.")
                         .size(12.5)
                         .color(DIM),
                 );
@@ -1428,7 +1483,7 @@ fn window_button(ui: &mut egui::Ui, kind: WinBtn) -> egui::Response {
             let back = Rect::from_center_size(c + Vec2::new(2.0, -2.0), Vec2::splat(2.0 * h - 2.0));
             let front = Rect::from_center_size(c + Vec2::new(-1.0, 1.0), Vec2::splat(2.0 * h - 2.0));
             p.rect_stroke(back, CornerRadius::same(1), s, StrokeKind::Inside);
-            p.rect_filled(front, CornerRadius::same(1), if hovered { bg } else { TITLE_BG });
+            p.rect_filled(front, CornerRadius::same(1), if hovered { bg } else { BG });
             p.rect_stroke(front, CornerRadius::same(1), s, StrokeKind::Inside);
         }
         WinBtn::Close => {
@@ -1441,7 +1496,7 @@ fn window_button(ui: &mut egui::Ui, kind: WinBtn) -> egui::Response {
 
 /// The app icon (assets/icon.ico drawn at 64 px), loaded once.
 fn logo(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
     let tex = ui.ctx().data_mut(|d| d.get_temp::<egui::TextureHandle>(egui::Id::unique("vibetool-logo")));
     let tex = tex.unwrap_or_else(|| {
         let img = egui::ColorImage::from_rgba_unmultiplied([64, 64], include_bytes!("../assets/icon_64.rgba"));
@@ -1449,7 +1504,7 @@ fn logo(ui: &mut egui::Ui) {
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("vibetool-logo"), t.clone()));
         t
     });
-    egui::Image::new(&tex).fit_to_exact_size(Vec2::splat(18.0)).paint_at(ui, rect);
+    egui::Image::new(&tex).fit_to_exact_size(Vec2::splat(22.0)).paint_at(ui, rect);
 }
 
 /// Lets the borderless window be resized by dragging its edges.
@@ -1577,6 +1632,169 @@ fn app_card(ui: &mut egui::Ui, w: f32, name: &str, desc: &str, icon: Option<&egu
     resp.on_hover_text(tip).on_hover_cursor(if have { CursorIcon::Default } else { CursorIcon::PointingHand })
 }
 
+/// One portable app: icon, name, versions, and Install / Update / Open.
+fn portable_card(ui: &mut egui::Ui, w: f32, k: usize, s: &portable::PState, icon: Option<&egui::TextureHandle>, dir: &Path) {
+    let def = &portable::APPS[k];
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 78.0), Sense::click());
+    let hovered = ui.rect_contains_pointer(rect);
+    let p = ui.painter().clone();
+    let stroke = Stroke::new(1.0, if hovered { Color32::from_rgb(56, 58, 66) } else { BORDER });
+    p.rect(rect, CornerRadius::same(10), if hovered { RAISED } else { SURFACE }, stroke, StrokeKind::Inside);
+
+    let icon_rect = Rect::from_min_size(rect.min + Vec2::new(12.0, 12.0), Vec2::splat(32.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect));
+    app_icon(&mut child, def.name, icon, 32.0);
+
+    let tx = icon_rect.right() + 10.0;
+    let clip = p.with_clip_rect(Rect::from_min_max(Pos2::new(tx, rect.top()), Pos2::new(rect.right() - 90.0, rect.bottom())));
+    clip.text(Pos2::new(tx, rect.top() + 11.0), egui::Align2::LEFT_TOP, def.name, egui::FontId::proportional(13.5), TEXT);
+    let (vt, vc) = match (&s.installed, &s.latest) {
+        (None, _) => ("Looking…".to_string(), FAINT),
+        (Some(None), Some(l)) => (format!("Not installed · v{}", l.ver), DIM),
+        (Some(None), None) => ("Not installed".into(), DIM),
+        (Some(Some(v)), Some(l)) if s.has_update() => (if v.is_empty() { format!("Version unknown → v{}", l.ver) } else { format!("v{v} → v{}", l.ver) }, BLUE),
+        (Some(Some(v)), _) => (if v.is_empty() { "Installed".into() } else { format!("v{v}") }, DIM),
+    };
+    clip.text(Pos2::new(tx, rect.top() + 30.0), egui::Align2::LEFT_TOP, vt, egui::FontId::proportional(11.5), vc);
+
+    // Status line: progress while working, else state.
+    let srect = Rect::from_min_max(Pos2::new(tx, rect.bottom() - 28.0), Pos2::new(rect.right() - 12.0, rect.bottom() - 8.0));
+    let mut st = ui.new_child(egui::UiBuilder::new().max_rect(srect).layout(Layout::left_to_right(Align::Center)));
+    st.spacing_mut().item_spacing.x = 6.0;
+    let bar_w = (srect.width() - 84.0).max(40.0);
+    if let Some((what, prog)) = &s.work {
+        match prog {
+            Some(f) => {
+                anim_bar(&mut st, Id::unique(("pbar", k)), *f, BLUE, Vec2::new(bar_w, 6.0), false);
+                st.label(RichText::new(format!("{:.0}%", f * 100.0)).size(11.5).color(SOFT));
+            }
+            None => {
+                anim_bar(&mut st, Id::unique(("pbar", k)), 0.0, ACCENT, Vec2::new(bar_w, 6.0), true);
+                st.label(RichText::new(what).size(11.5).color(SOFT));
+            }
+        }
+    } else if let Some(e) = &s.error {
+        pill(&mut st, "Failed", RED).on_hover_text(e);
+    } else if s.checking && s.latest.is_none() {
+        st.add(egui::Spinner::new().size(12.0).color(DIM));
+    } else {
+        match &s.installed {
+            Some(Some(_)) if s.has_update() => {
+                pill(&mut st, "Update available", BLUE);
+            }
+            Some(Some(_)) => {
+                pill(&mut st, "Up to date", GREEN);
+            }
+            _ => {
+                st.add(egui::Label::new(RichText::new(def.desc).size(11.5).color(FAINT)).truncate());
+            }
+        }
+    }
+
+    // Action button, top right.
+    let brect = Rect::from_min_size(Pos2::new(rect.right() - 82.0, rect.top() + 10.0), Vec2::new(70.0, 26.0));
+    let mut b = ui.new_child(egui::UiBuilder::new().max_rect(brect).layout(Layout::right_to_left(Align::Center)));
+    let free = s.work.is_none();
+    let accent = |t: &str| egui::Button::new(RichText::new(t.to_string()).size(12.5).color(Color32::WHITE)).fill(ACCENT).min_size(Vec2::new(64.0, 24.0));
+    match &s.installed {
+        Some(Some(_)) if s.has_update() => {
+            if b.add_enabled(free, accent("Update")).on_hover_text("Closes the app if it's open, replaces it with the new version and opens it again. Your settings stay.").clicked() {
+                portable::install(k, dir.to_path_buf());
+            }
+        }
+        Some(Some(_)) => {
+            if b.add_enabled(free, secondary_small("Open")).clicked() {
+                portable::launch(dir, k);
+            }
+        }
+        Some(None) => {
+            if b.add_enabled(free && s.latest.is_some(), accent("Install")).on_hover_text(format!("Installs into {}", dir.join(def.folder).display())).clicked() {
+                portable::install(k, dir.to_path_buf());
+            }
+        }
+        None => {}
+    }
+
+    let resp = resp.on_hover_text(format!("{}\ngithub.com/{}\nRight-click for more", def.desc, def.repo));
+    resp.context_menu(|ui| {
+        let exe = portable::exe_path(dir, k);
+        if ui.add_enabled(exe.is_file(), egui::Button::new("Open")).clicked() {
+            portable::launch(dir, k);
+            ui.close();
+        }
+        if ui.add_enabled(dir.join(def.folder).is_dir(), egui::Button::new("Open folder")).clicked() {
+            open(&dir.join(def.folder));
+            ui.close();
+        }
+        if ui.button("GitHub page").clicked() {
+            let _ = Command::new("explorer.exe").arg(format!("https://github.com/{}", def.repo)).spawn();
+            ui.close();
+        }
+        if ui.add_enabled(free && s.installed.as_ref().is_some_and(|i| i.is_some()), egui::Button::new("Reinstall")).clicked() {
+            portable::install(k, dir.to_path_buf());
+            ui.close();
+        }
+    });
+}
+
+enum CardAct {
+    None,
+    Info,
+    Remove,
+}
+
+/// One of your apps: icon, name, versions, status. The round tick selects it,
+/// clicking the card opens its details, ✕ (on hover) removes it from the list.
+fn my_app_card(ui: &mut egui::Ui, w: f32, i: usize, app: &AppDef, r: &mut Row, idle: bool, open: bool) -> CardAct {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 78.0), Sense::click());
+    let hovered = ui.rect_contains_pointer(rect);
+    let (fill, mut stroke) = match (r.selected, hovered) {
+        (true, _) => (ACCENT.gamma_multiply(0.10), Stroke::new(1.0, ACCENT.gamma_multiply(0.55))),
+        (false, true) => (RAISED, Stroke::new(1.0, Color32::from_rgb(56, 58, 66))),
+        _ => (SURFACE, Stroke::new(1.0, BORDER)),
+    };
+    if open {
+        stroke = Stroke::new(1.5, ACCENT_SOFT);
+    }
+    let p = ui.painter().clone();
+    p.rect(rect, CornerRadius::same(10), fill, stroke, StrokeKind::Inside);
+
+    let icon_rect = Rect::from_min_size(rect.min + Vec2::new(12.0, 12.0), Vec2::splat(32.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect));
+    app_icon(&mut child, &app.name, r.icon.as_ref(), 32.0);
+
+    let tx = icon_rect.right() + 10.0;
+    let clip = p.with_clip_rect(Rect::from_min_max(Pos2::new(tx, rect.top()), Pos2::new(rect.right() - 34.0, rect.bottom())));
+    clip.text(Pos2::new(tx, rect.top() + 11.0), egui::Align2::LEFT_TOP, &app.name, egui::FontId::proportional(13.5), if open { ACCENT_SOFT } else { TEXT });
+    let (vt, vc) = version_line(app, r);
+    clip.text(Pos2::new(tx, rect.top() + 30.0), egui::Align2::LEFT_TOP, vt, egui::FontId::proportional(11.5), vc);
+
+    // Status under the text: a pill, or a progress bar while working.
+    let srect = Rect::from_min_max(Pos2::new(tx, rect.bottom() - 28.0), Pos2::new(rect.right() - 36.0, rect.bottom() - 8.0));
+    let mut st = ui.new_child(egui::UiBuilder::new().max_rect(srect).layout(Layout::left_to_right(Align::Center)));
+    st.spacing_mut().item_spacing.x = 6.0;
+    status_cell(&mut st, i, app, r);
+
+    let crect = Rect::from_center_size(Pos2::new(rect.right() - 20.0, rect.top() + 21.0), Vec2::splat(18.0));
+    let mut c = ui.new_child(egui::UiBuilder::new().max_rect(crect));
+    round_check(&mut c, &mut r.selected, idle);
+
+    let mut act = CardAct::None;
+    if hovered && idle {
+        let xr = Rect::from_center_size(Pos2::new(rect.right() - 20.0, rect.bottom() - 18.0), Vec2::splat(22.0));
+        let mut x = ui.new_child(egui::UiBuilder::new().max_rect(xr));
+        let b = egui::Button::new(RichText::new("✕").size(11.0).color(DIM)).frame_when_inactive(false);
+        if x.add(b).on_hover_text("Remove from your list").clicked() {
+            act = CardAct::Remove;
+        }
+    }
+    let resp = resp.on_hover_text(version_tip(app, r)).on_hover_cursor(CursorIcon::PointingHand);
+    if resp.clicked() && matches!(act, CardAct::None) {
+        act = CardAct::Info;
+    }
+    act
+}
+
 fn check_mark(p: &egui::Painter, c: Pos2, s: f32, color: Color32) {
     let st = Stroke::new(1.8, color);
     p.line_segment([c + Vec2::new(-s, 0.0), c + Vec2::new(-s * 0.3, s * 0.7)], st);
@@ -1630,23 +1848,12 @@ fn secondary_small(text: &str) -> egui::Button<'static> {
 }
 
 fn icon_button(ui: &mut egui::Ui, icon: &str, tip: &str) -> egui::Response {
-    let b = egui::Button::new(RichText::new(icon.to_string()).color(DIM)).frame_when_inactive(false).min_size(Vec2::new(28.0, 26.0));
+    let b = egui::Button::new(RichText::new(icon.to_string()).size(17.0).color(SOFT)).frame_when_inactive(false).min_size(Vec2::new(36.0, 30.0));
     ui.add(b).on_hover_text(tip)
 }
 
 fn faint(ui: &mut egui::Ui, text: &str) {
     ui.label(RichText::new(text).color(FAINT));
-}
-
-/// A number over a small label, with a divider on its right.
-fn stat(ui: &mut egui::Ui, value: &str, label: &str, c: Color32, divider: bool) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(if value.len() > 4 { 104.0 } else { 88.0 }, 40.0), Sense::hover());
-    let p = ui.painter();
-    p.text(rect.left_top() + Vec2::new(14.0, 2.0), egui::Align2::LEFT_TOP, value, egui::FontId::proportional(if value.len() > 4 { 15.0 } else { 19.0 }), c);
-    p.text(rect.left_bottom() + Vec2::new(14.0, -2.0), egui::Align2::LEFT_BOTTOM, label, egui::FontId::proportional(11.5), DIM);
-    if divider {
-        p.vline(rect.right(), rect.y_range().shrink(4.0), Stroke::new(1.0, BORDER));
-    }
 }
 
 /// Small coloured rounded label, painted to fit its text exactly.
@@ -1844,6 +2051,7 @@ impl eframe::App for VibeApp {
         if !self.sized {
             self.sized = true;
             updater::set_ui(ctx);
+            portable::set_ui(ctx);
             if std::env::args().any(|a| a == "--updated") {
                 self.push_log(Level::Ok, format!("Personal Installer was updated to version {}.", updater::VERSION));
             }
@@ -1902,7 +2110,7 @@ impl eframe::App for VibeApp {
         // pad it so the title bar, buttons and footer stay fully visible.
         if maximized {
             let pad = crate::maximized_overhang_px() / ui.ctx().pixels_per_point();
-            let edge = Frame::new().fill(TITLE_BG);
+            let edge = Frame::new().fill(BG);
             egui::Panel::top("pad_t").exact_size(pad).frame(edge).show(ui, |_| {});
             egui::Panel::bottom("pad_b").exact_size(pad).frame(edge).show(ui, |_| {});
             egui::Panel::left("pad_l").exact_size(pad).frame(edge).show(ui, |_| {});
@@ -1911,16 +2119,15 @@ impl eframe::App for VibeApp {
 
         egui::Panel::top("title")
             .exact_size(TITLE_H)
-            .frame(Frame::new().fill(TITLE_BG))
+            .frame(Frame::new().fill(BG))
             .show(ui, |ui| self.title_bar(ui));
 
-        egui::Panel::top("header")
-            .frame(Frame::new().fill(BG).inner_margin(Margin { left: 4, right: 14, top: 10, bottom: 10 }))
-            .show(ui, |ui| self.header(ui));
-
         // Thin overall progress line under the header.
-        egui::Panel::top("overall").exact_size(3.0).frame(Frame::new().fill(BORDER)).show(ui, |ui| {
+        egui::Panel::top("overall").exact_size(2.0).frame(Frame::new().fill(BG)).show(ui, |ui| {
             let rect = ui.max_rect();
+            if self.busy.is_some() {
+                ui.painter().rect_filled(rect, CornerRadius::ZERO, BORDER);
+            }
             let frac = match (&self.overall, self.busy) {
                 (Some((d, t, _)), Some(_)) if *t > 0 => *d as f32 / *t as f32,
                 (_, Some(_)) => 0.02,
@@ -1960,6 +2167,8 @@ impl eframe::App for VibeApp {
                     self.browse_page(ui);
                 } else if self.view == View::Mic {
                     self.mic_page(ui);
+                } else if self.view == View::Portable {
+                    self.portable_page(ui);
                 } else if self.apps.is_empty() {
                     ui.add_space(60.0);
                     ui.vertical_centered(|ui| {
@@ -1972,12 +2181,9 @@ impl eframe::App for VibeApp {
                         }
                     });
                 } else {
-                    Frame::new()
-                        .fill(SURFACE)
-                        .stroke(Stroke::new(1.0, BORDER))
-                        .corner_radius(CornerRadius::same(10))
-                        .inner_margin(Margin { left: 8, right: 4, top: 2, bottom: 2 })
-                        .show(ui, |ui| self.table(ui));
+                    self.select_row(ui);
+                    ui.add_space(6.0);
+                    self.app_grid(ui);
                 }
             });
 
@@ -2003,6 +2209,8 @@ impl eframe::App for VibeApp {
                 tray: self.tray_mode,
                 auto_check: self.auto_check,
                 mic_dir: self.mic_dir.as_ref().map(|d| d.to_string_lossy().into_owned()),
+                portable_dir: Some(self.portable_dir.to_string_lossy().into_owned()),
+                unticked: self.apps.iter().zip(&self.rows).filter(|(_, r)| !r.selected).map(|(a, _)| a.id.clone()).collect(),
             },
         );
     }

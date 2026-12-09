@@ -1254,9 +1254,9 @@ pub fn mic_status() -> MicStatus {
 
 /// Runs the toolkit's own script (Apply-Mic-Filter.ps1 or Uninstall-All.ps1)
 /// and streams its output to the Activity log.
-pub fn run_mic_script(c: &Ctx, script: &Path) -> bool {
+pub fn run_mic_script(c: &Ctx, script: &Path, args: &[&str]) -> bool {
     let mut p = cmd("powershell.exe");
-    p.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(script);
+    p.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(script).args(args);
     if let Some(d) = script.parent() {
         p.current_dir(d);
     }

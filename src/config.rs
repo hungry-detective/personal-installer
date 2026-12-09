@@ -77,11 +77,9 @@ pub fn defaults() -> Vec<AppDef> {
         app("OpenCode Desktop", "Anomaly.OpenCode.Desktop", &["opencode-desktop-*.exe", "OpenCode_*.exe"], &["OpenCode*"], None, None, "NSIS"),
         app("PowerToys", "Microsoft.PowerToys", &["PowerToys*Setup-*.exe", "PowerToys_*.exe"], &["PowerToys*"], Some("*Everything*"), Some(r"-([\d.]+)-x64\.exe$"), "BURN"),
         app("EverythingPowerToys", "lin-ycv.EverythingPowerToys", &["EverythingPT-*.exe", "EverythingPowerToys_*.exe"], &["EverythingPowerToys*", "Everything PowerToys*", "EverythingPT*"], None, Some(r"EverythingPT-([\d.]+)"), "NSIS"),
-        app("qBittorrent", "qBittorrent.qBittorrent", &["qbittorrent_*_setup.exe", "qBittorrent_*.exe"], &["qBittorrent*"], None, Some(r"qbittorrent_([\d._]+)"), "NSIS"),
         app("VLC media player", "VideoLAN.VLC", &["vlc-*-win64.*", "VLC*_*.msi"], &["VLC media player*"], None, Some(r"vlc-([\d.]+)"), "MSI"),
         app("Google Chrome", "Google.Chrome", &["googlechrome*.msi", "Google Chrome_*.msi"], &["Google Chrome*"], None, None, "MSI"),
         app("Telegram Desktop", "Telegram.TelegramDesktop", &["td-setup-*.exe", "Telegram Desktop_*.exe"], &["Telegram Desktop*"], None, Some(r"td-setup-win-x64-([\d.]+)"), "INNO"),
-        app("Internet Download Manager", "Tonec.InternetDownloadManager", &["idman*.exe", "Internet Download Manager_*.exe"], &["Internet Download Manager*"], None, None, "IDM"),
         app("Avro Keyboard", "OmicronLab.Avro", &["setup_avrokeyboard_*.exe", "Avro Keyboard_*.exe"], &["Avro Keyboard*"], None, Some(r"setup_avrokeyboard_([\d.]+)"), "INNO"),
         nanazip,
         AppDef {
@@ -184,11 +182,9 @@ pub const CATALOG: &[(&str, &str, &str, &str, &str)] = &[
     ("Google Chrome", "Google.Chrome", "Browsers", "Fast browser from Google", "chrome.com"),
     ("Mozilla Firefox", "Mozilla.Firefox", "Browsers", "Private, open-source browser", "firefox.com"),
     ("Brave", "Brave.Brave", "Browsers", "Browser that blocks ads", "brave.com"),
-    ("Opera", "Opera.Opera", "Browsers", "Browser with a built-in VPN", "opera.com"),
     ("Telegram Desktop", "Telegram.TelegramDesktop", "Chat", "Fast, cloud-based messaging", "telegram.org"),
     ("Discord", "Discord.Discord", "Chat", "Voice, video and text chat", "discord.com"),
     ("Zoom", "Zoom.Zoom", "Chat", "Video meetings", "zoom.us"),
-    ("Signal", "OpenWhisperSystems.Signal", "Chat", "Private messaging", "signal.org"),
     ("VLC media player", "VideoLAN.VLC", "Media", "Plays almost any video or audio", "videolan.org"),
     ("Spotify", "Spotify.Spotify", "Media", "Music and podcasts", "spotify.com"),
     ("OBS Studio", "OBSProject.OBSStudio", "Media", "Screen recording and streaming", "obsproject.com"),
@@ -206,7 +202,6 @@ pub const CATALOG: &[(&str, &str, &str, &str, &str)] = &[
     ("Internet Download Manager", "Tonec.InternetDownloadManager", "Utilities", "Faster downloads", "internetdownloadmanager.com"),
     ("Notepad++", "Notepad++.Notepad++", "Office", "Lightweight text editor", "notepad-plus-plus.org"),
     ("LibreOffice", "TheDocumentFoundation.LibreOffice", "Office", "Free office suite", "libreoffice.org"),
-    ("Adobe Acrobat Reader", "Adobe.Acrobat.Reader.64-bit", "Office", "Read and sign PDFs", "adobe.com"),
     ("Obsidian", "Obsidian.Obsidian", "Office", "Notes in plain files", "obsidian.md"),
     ("Visual Studio Code", "Microsoft.VisualStudioCode", "Developer", "Code editor", "code.visualstudio.com"),
     ("Git", "Git.Git", "Developer", "Version control", "git-scm.com"),
@@ -223,7 +218,6 @@ pub const CATEGORIES: &[&str] = &["All", "Browsers", "Chat", "Media", "Utilities
 
 pub const TIPS: &str = "\
 1. PowerToys Run + Everything: open PowerToys Settings → PowerToys Run and enable the Everything plugin (Everything must be running).
-2. IDM + Chrome: open Chrome → Extensions and enable \"IDM Integration Module\".
-3. Avro Keyboard: right-click the taskbar language icon → switch to Avro, and set it as default if you want.
-4. Telegram / qBittorrent / OpenCode: sign in on first launch.
-5. NanaZip: its Windows 11 context menu is registered by the package itself. If it is missing after install, restart File Explorer (Task Manager → Windows Explorer → Restart). First launch must be online so Windows can get its license.";
+2. Avro Keyboard: right-click the taskbar language icon → switch to Avro, and set it as default if you want.
+3. Telegram / OpenCode: sign in on first launch.
+4. NanaZip: its Windows 11 context menu is registered by the package itself. If it is missing after install, restart File Explorer (Task Manager → Windows Explorer → Restart). First launch must be online so Windows can get its license.";

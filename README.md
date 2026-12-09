@@ -10,6 +10,7 @@ Get **PersonalInstaller-x.y.z.zip** from the [latest release](https://github.com
 
 - **My apps**: pick apps, then check, download and install them silently. Downloads run in parallel, resume after a dropped connection and are checked against winget's SHA256 and the publisher's signature.
 - **Browse apps**: a store-style catalog with search and categories.
+- **Portable apps**: install, update and open DownloadCraft, Shobdo Calok and Totthodhara straight from their GitHub releases (closes and reopens a running app, keeps its settings).
 - **Roll back** to the previous installer, and see release notes per app.
 - **Tray mode**: checks for updates in the background and notifies you.
 - **Offline pack**: copy the app, your installers and the mic filter to a USB stick for PCs without internet.

@@ -3,6 +3,7 @@
 mod config;
 mod engine;
 mod gui;
+mod portable;
 mod tray;
 mod updater;
 mod worker;

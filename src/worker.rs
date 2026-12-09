@@ -103,7 +103,7 @@ fn run(job: Job, apps: &[AppDef], c: &Ctx) {
         Job::MicFilter(script, remove) => {
             c.log(Level::Head, if remove { "Removing the OBS mic filter" } else { "Installing the OBS mic filter" });
             c.send(Event::Overall(0, 1, if remove { "Removing mic filter".into() } else { "Setting up OBS".into() }));
-            let ok = engine::run_mic_script(c, &script);
+            let ok = engine::run_mic_script(c, &script, if remove { &["-KeepObs"] } else { &[] });
             let msg = match (ok, remove) {
                 (true, false) => "Mic filter installed. OBS is open with the Back Office profile.",
                 (true, true) => "Mic filter removed.",

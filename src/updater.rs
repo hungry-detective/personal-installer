@@ -209,7 +209,7 @@ pub fn download(r: &Release, work: &Path, progress: impl Fn(Option<f32>)) -> Res
     Ok(zip)
 }
 
-fn fetch(url: &str, dest: &Path, progress: &impl Fn(Option<f32>)) -> Result<(), String> {
+pub(crate) fn fetch(url: &str, dest: &Path, progress: &impl Fn(Option<f32>)) -> Result<(), String> {
     let mut resp = agent(None).get(url).call().map_err(|e| e.to_string())?;
     let total: Option<u64> = resp.headers().get("content-length").and_then(|v| v.to_str().ok()?.parse().ok());
     let mut file = File::create(dest).map_err(|e| e.to_string())?;

@@ -1044,6 +1044,23 @@ function Update-UserIni([string]$obsDir) {
         }
     }
 
+    # Keep the Audio Mixer horizontal (OBS can default to vertical after a
+    # fresh install).
+    $bw = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -eq '[BasicWindow]') { $bw = $i; break } }
+    if ($bw -lt 0) {
+        $lines.Add('')
+        $lines.Add('[BasicWindow]')
+        $lines.Add('VerticalVolControl=false')
+    } else {
+        $done = $false
+        for ($i = $bw + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^\[') { break }
+            if ($lines[$i] -match '^VerticalVolControl=') { $lines[$i] = 'VerticalVolControl=false'; $done = $true; break }
+        }
+        if (-not $done) { $lines.Insert($bw + 1, 'VerticalVolControl=false') }
+    }
+
     $lines | Set-Content -Path $userIni -Encoding ASCII
 }
 
@@ -1095,6 +1112,22 @@ public class Win32Window {
 "@ -ErrorAction SilentlyContinue
 } catch {}
 
+function Invoke-VBCableSilent([string]$exePath) {
+    # VB-Audio's setup has a documented silent mode: -i (install) -h (hidden).
+    Write-Step 'Installing the VB-CABLE driver silently...'
+    $proc = Start-Process -FilePath $exePath -ArgumentList '-i', '-h' -WorkingDirectory (Split-Path $exePath) -PassThru
+    if (-not $proc.WaitForExit(120000)) {
+        Write-Warn 'VB-CABLE setup did not finish in 2 minutes; stopping it.'
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        return $false
+    }
+    for ($i = 0; $i -lt 10; $i++) {
+        if (Test-VBCableInstalled) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
 function Invoke-VBCableSetup {
     # Installs the VB-CABLE driver and auto-clicks the 'Install Driver' button
     # using native Win32 messages (BM_CLICK) so no manual clicking is required.
@@ -1110,17 +1143,18 @@ function Invoke-VBCableSetup {
     $infName = if ($is64) { 'vbMmeCable64_win10.inf' } else { 'vbMmeCable_win7.inf' }
     $infPath = Join-Path $driverDir $infName
 
-    # Stage driver package via pnputil first
-    if (Test-Path $infPath) {
-        Write-Step "Staging VB-CABLE driver via pnputil ($infName)..."
-        try { & pnputil.exe /add-driver $infPath /install 2>&1 | Out-Null } catch {}
-    }
-
-    Start-Sleep -Seconds 1
     if (Test-VBCableInstalled) {
         Write-Ok 'VB-CABLE driver is already active.'
         return
     }
+
+    # Silent first: VB-Audio's setup with -i -h shows no windows at all.
+    if (Invoke-VBCableSilent $exePath) {
+        Write-Ok 'VB-CABLE driver installed.'
+        try { Restart-Service -Name AudioEndpointBuilder, Audiosrv -Force -ErrorAction SilentlyContinue } catch {}
+        return
+    }
+    Write-Warn 'Silent install did not finish; opening the VB-CABLE setup instead...'
 
     # Ensure no lingering handles are holding the service in DELETE_PENDING (Error 1072)
     $scStatus = & sc.exe query VBAudioVACMME 2>&1 | Out-String
@@ -1360,6 +1394,27 @@ function Get-ObsExePath {
 }
 
 function Get-ObsInstallerUrl {
+    # 1. github.com/.../releases/latest redirects to the newest tag. This is a
+    #    normal page, not the API, so it has no 60-an-hour limit.
+    try {
+        $req = [System.Net.HttpWebRequest]::Create('https://github.com/obsproject/obs-studio/releases/latest')
+        $req.AllowAutoRedirect = $false
+        $req.UserAgent = 'OBS-Mic-Filter-Tool'
+        $resp = $req.GetResponse()
+        $loc = $resp.Headers['Location']
+        $resp.Close()
+        if ($loc -match '/tag/([^/]+)$') {
+            $tag = $Matches[1]
+            return [pscustomobject]@{
+                Url    = "https://github.com/obsproject/obs-studio/releases/download/$tag/OBS-Studio-$tag-Windows-x64-Installer.exe"
+                Sha256 = $null
+                Source = 'github-release'
+            }
+        }
+    } catch {
+        Write-Warn "Could not read the latest OBS release: $($_.Exception.Message)"
+    }
+
     $apiUrl = 'https://api.github.com/repos/obsproject/obs-studio/releases/latest'
     $headers = @{ 'User-Agent' = 'OBS-Mic-Filter-Tool'; 'Accept' = 'application/vnd.github+json' }
     try {
@@ -1401,6 +1456,42 @@ function Get-ObsInstallerUrl {
     }
 }
 
+function Stop-ObsFileLockers {
+    # The OBS installer stops with exit code 6 when another program still has
+    # OBS files loaded. Usually that's a browser's camera helper process that
+    # loaded the OBS Virtual Camera while listing cameras. Those helpers are
+    # safe to stop (the browser restarts them when a site needs the camera).
+    # Other apps are only named, so the user can close them.
+    $others = @()
+    foreach ($p in Get-Process -ErrorAction SilentlyContinue) {
+        if ($p.Id -eq $PID -or $p.Name -match '^obs(64|32)$') { continue }
+        $hit = $null
+        try {
+            $hit = $p.Modules | Where-Object { $_.FileName -match '\\obs-studio(\.deleteme[^\\]*)?\\' } | Select-Object -First 1
+        } catch { continue }
+        if (-not $hit) { continue }
+        $cmd = ''
+        try { $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction Stop).CommandLine } catch {}
+        if ($cmd -match '--type=utility' -and $cmd -match 'video_capture') {
+            Write-Step "Closing $($p.Name)'s camera helper (it has the OBS Virtual Camera loaded)..."
+            try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
+        } else {
+            $others += $p.Name
+        }
+    }
+    if ($others) {
+        $names = ($others | Sort-Object -Unique) -join ', '
+        Write-Warn "These apps still use the OBS Virtual Camera and may block the install: $names"
+    }
+    Start-Sleep -Milliseconds 500
+}
+
+function Remove-ObsLeftovers {
+    # Folders an earlier uninstall renamed because files were in use.
+    Get-ChildItem -Path $env:ProgramFiles -Directory -Filter 'obs-studio.deleteme*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 function Prepare-ObsInstallDir {
     # Unregisters the virtual camera DLL and moves any in-use files out of the way
     # so the installer will NEVER fail with "Files modified by the installer are
@@ -1427,45 +1518,72 @@ function Prepare-ObsInstallDir {
     }
 }
 
-function Install-Obs {
-    # Clear any file locks from previous installations or background apps
-    Prepare-ObsInstallDir
+function Move-InUseObsHooks {
+    # OBS Game Capture loads graphics-hook64.dll (from ProgramData) into the
+    # app it captured, and it stays loaded until that app closes. The OBS
+    # installer wants to replace that file and stops with exit code 6 when it
+    # can't. A loaded DLL can't be overwritten but it can be renamed, so move
+    # it aside; the installer then writes a fresh copy and the app keeps running.
+    $hookDir = Join-Path $env:ProgramData 'obs-studio-hook'
+    if (-not (Test-Path $hookDir)) { return }
+    # Copies moved aside last time that are free now.
+    Get-ChildItem $hookDir -File -Filter '*.inuse-*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    Get-ChildItem $hookDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '\.inuse-' } | ForEach-Object {
+        $locked = $false
+        try { [IO.File]::Open($_.FullName, 'Open', 'ReadWrite', 'None').Close() } catch { $locked = $true }
+        if ($locked) {
+            $new = "$($_.Name).inuse-$(Get-Random)"
+            try {
+                Rename-Item -LiteralPath $_.FullName -NewName $new -Force -ErrorAction Stop
+                Write-Step "Moved aside an OBS file another app still has open: $($_.Name)"
+            } catch {
+                Write-Warn "Could not move $($_.Name) aside: $($_.Exception.Message)"
+            }
+        }
+    }
+}
 
-    # --- Attempt 1: winget (fastest, handles updates, uses CDN automatically) -
+function Get-ObsLockerNames {
+    # Programs (other than OBS) that have any OBS file loaded.
+    $names = foreach ($p in Get-Process -ErrorAction SilentlyContinue) {
+        if ($p.Id -eq $PID -or $p.Name -match '^obs(64|32)$') { continue }
+        try {
+            if ($p.Modules | Where-Object { $_.FileName -match '\\obs-studio(-hook|\.deleteme[^\\]*)?\\' } | Select-Object -First 1) { $p.Name }
+        } catch {}
+    }
+    @($names | Sort-Object -Unique)
+}
+
+function Get-ObsInstaller {
+    # Returns the path of a verified OBS installer, downloading it as fast as
+    # possible: winget first (SHA256-checked, and instant when winget already
+    # has it cached), then GitHub's release download (no API, so no rate limit).
+    $dir = Join-Path $env:TEMP 'obs-installer'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+
     $wg = $null
     try { $wg = Get-Command winget -ErrorAction Stop } catch {}
     if ($wg) {
-        Write-Step 'Installing OBS Studio via winget (fastest)...'
-        try {
-            & winget install --id OBSProject.OBSStudio --silent `
-                --accept-source-agreements --accept-package-agreements --force --disable-interactivity 2>&1 |
-                ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
-            $exe = Get-ObsExePath
-            if ($exe) {
-                Write-Ok "OBS Studio installed via winget: $exe"
-                return $exe
-            }
-            Write-Warn 'winget completed but OBS executable not found; falling back to direct download...'
-        } catch {
-            Write-Warn "winget install failed ($($_.Exception.Message)); falling back to direct download..."
+        Write-Step 'Downloading OBS Studio with winget (checksum verified)...'
+        Get-ChildItem $dir -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        & winget download --id OBSProject.OBSStudio --exact --download-directory $dir `
+            --accept-source-agreements --accept-package-agreements --skip-license --disable-interactivity 2>&1 |
+            ForEach-Object { $t = "$_".Trim(); if ($t -and $t -notmatch '^[\-\\|/ ]+$|[\u2580-\u259F]') { Write-Host "  $t" -ForegroundColor DarkGray } }
+        $exe = Get-ChildItem $dir -File -Filter '*.exe' -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 1
+        if ($exe -and $exe.Length -gt 10MB) {
+            Write-Ok "Downloaded installer ($([math]::Round($exe.Length/1MB,1)) MB, checksum verified by winget)"
+            return $exe.FullName
         }
+        Write-Warn 'winget could not download OBS; trying GitHub directly...'
     }
 
-    # --- Attempt 2: Direct download + silent installer -----------------------
-    Write-Step 'Downloading OBS Studio installer...'
     $info = Get-ObsInstallerUrl
-    $url    = $info.Url
-    $sha256 = $info.Sha256
     Write-Step "  source : $($info.Source)"
-    Write-Step "  url    : $url"
-    if ($sha256) {
-        Write-Step "  sha256 : $sha256"
-    } else {
-        Write-Warn  '  sha256 : (not available - will not verify)'
-    }
-    $installer = Join-Path $env:TEMP 'OBS-Studio-Setup.exe'
+    Write-Step "  url    : $($info.Url)"
+    $installer = Join-Path $dir 'OBS-Studio-Setup.exe'
     try {
-        Save-UrlWithProgress -Url $url -Destination $installer
+        Save-UrlWithProgress -Url $info.Url -Destination $installer
     } catch {
         throw "Download failed: $($_.Exception.Message)"
     }
@@ -1473,21 +1591,40 @@ function Install-Obs {
         throw 'Downloaded file looks invalid (too small).'
     }
     Write-Ok "Downloaded installer ($([math]::Round((Get-Item $installer).Length/1MB,1)) MB)"
-
-    if ($sha256) {
-        Write-Step 'Verifying installer SHA256...'
+    if ($info.Sha256) {
         $actual = Get-FileSha256 $installer
-        if ($actual -ne $sha256) {
+        if ($actual -ne $info.Sha256) {
             Remove-Item $installer -Force -ErrorAction SilentlyContinue
-            throw "Installer SHA256 mismatch. Expected $sha256, got $actual. Aborting."
+            throw "Installer SHA256 mismatch. Expected $($info.Sha256), got $actual."
         }
         Write-Ok 'SHA256 verified.'
+    } else {
+        # No published hash: require a valid publisher signature instead.
+        $sig = Get-AuthenticodeSignature -FilePath $installer
+        if ($sig.Status -ne 'Valid') {
+            Remove-Item $installer -Force -ErrorAction SilentlyContinue
+            throw "The downloaded installer is not validly signed ($($sig.Status))."
+        }
+        Write-Ok "Signature verified: $($sig.SignerCertificate.GetNameInfo('SimpleName', $false))"
     }
+    return $installer
+}
+
+function Install-Obs {
+    $installer = Get-ObsInstaller
+
+    # Free every OBS file other apps hold, so the installer can't stop on them.
+    Stop-ObsFileLockers
+    Move-InUseObsHooks
+    Remove-ObsLeftovers
+    Prepare-ObsInstallDir
 
     Write-Step 'Installing OBS Studio silently...'
-    Prepare-ObsInstallDir
     $proc = Start-Process -FilePath $installer -ArgumentList '/S' -Verb RunAs -PassThru
     $proc.WaitForExit()
+    if ($proc.ExitCode -ne 0) {
+        Write-Warn "OBS installer exit code: $($proc.ExitCode)"
+    }
 
     # Wait up to 45 seconds for obs64.exe to be unpacked onto disk
     $exe = $null
@@ -1497,10 +1634,15 @@ function Install-Obs {
         if ($exe) { break }
         Start-Sleep -Seconds 1
     }
-    Remove-Item $installer -Force -ErrorAction SilentlyContinue
     if (-not $exe) {
-        throw 'OBS Studio was installed, but the executable was not found afterward.'
+        if ($proc.ExitCode -eq 6) {
+            $who = Get-ObsLockerNames
+            $list = if ($who) { " Close these apps, then try again: $($who -join ', ')." } else { ' Restart Windows, then try again.' }
+            throw "The OBS installer stopped because another app still uses OBS files.$list"
+        }
+        throw "The OBS installer finished (exit code $($proc.ExitCode)) but obs64.exe was not found."
     }
+    Remove-Item (Split-Path $installer) -Recurse -Force -ErrorAction SilentlyContinue
     return $exe
 }
 
