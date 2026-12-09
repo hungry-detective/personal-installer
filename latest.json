@@ -1,6 +1,6 @@
 {
-    "version":  "1.0.0",
-    "url":  "https://github.com/hungry-detective/personal-installer/releases/download/v1.0.0/PersonalInstaller-1.0.0.zip",
-    "sha256":  "ecb626cec5da9aa6b6daea8072dc1983029eaec5c4349941a153557056c254e1",
-    "notes":  "First release: Personal Installer with tray checks, offline pack, OBS mic filter (8-stage chain with Expander) and self-update."
+    "version":  "1.1.0",
+    "url":  "https://github.com/hungry-detective/personal-installer/releases/download/v1.1.0/PersonalInstaller-1.1.0.zip",
+    "sha256":  "1330772158af477b8a9b7d2ccfd8d2f39acc8457668cc26cba874aa550d06733",
+    "notes":  "New: Portable apps tab (install, update and open DownloadCraft, Shobdo Calok and Totthodhara). My apps as cards, cleaner title bar, search and categories in one row. Mic filter: Remove keeps OBS, faster OBS install with no GitHub limit, silent VB-Cable install, mixer stays horizontal."
 }
