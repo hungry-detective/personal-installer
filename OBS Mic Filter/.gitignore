@@ -1,0 +1,25 @@
+# Windows / PowerShell
+*.lnk
+Thumbs.db
+Desktop.ini
+
+# Logs and temp
+*.log
+*.tmp
+*.bak
+
+# Secrets / credentials
+.env
+.env.*
+*credentials*
+*token*
+*.pfx
+*.p12
+
+# PowerShell artifacts
+*.ps1.xml
+
+# Local backups (not for version control)
+archive/
+_archive/
+backups/

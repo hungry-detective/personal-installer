@@ -1,0 +1,6 @@
+target/
+dist/
+*.log
+*.part
+Personal Installer data/
+Vibetool-settings/
