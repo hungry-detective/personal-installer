@@ -1,0 +1,6 @@
+{
+    "version":  "1.0.0",
+    "url":  "https://github.com/hungry-detective/personal-installer/releases/download/v1.0.0/PersonalInstaller-1.0.0.zip",
+    "sha256":  "ecb626cec5da9aa6b6daea8072dc1983029eaec5c4349941a153557056c254e1",
+    "notes":  "First release: Personal Installer with tray checks, offline pack, OBS mic filter (8-stage chain with Expander) and self-update."
+}

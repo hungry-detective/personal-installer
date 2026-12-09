@@ -41,7 +41,7 @@ if ($LASTEXITCODE -ge 8) { throw 'Copying OBS Mic Filter failed' }
 $zipName = "PersonalInstaller-$Version.zip"
 $zip = Join-Path $dist $zipName
 # tar writes forward slashes (Compress-Archive on PowerShell 5 does not).
-tar.exe -a -c -f $zip -C $dist 'Personal Installer'
+& (Join-Path $env:SystemRoot 'System32\tar.exe') -a -c -f $zip -C $dist 'Personal Installer'
 if ($LASTEXITCODE) { throw 'Zipping failed' }
 $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 
