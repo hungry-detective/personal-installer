@@ -348,7 +348,9 @@ pub fn install(i: usize, dir: PathBuf) {
         s.work = Some(("Starting".into(), None));
         s.error = None;
     });
+    let guard = crate::updater::job();
     std::thread::spawn(move || {
+        let _job = guard;
         let res = install_now(i, &dir);
         let (installed, icon) = local(&dir, i);
         edit(i, |s| {

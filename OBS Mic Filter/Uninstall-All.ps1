@@ -11,6 +11,8 @@
        (restarts Audio services so ghost devices vanish from taskbar sound menu)
     7. OBS Studio application + OBS config folder (unregisters locked camera DLLs)
 
+  Also puts back the Windows audio enhancements that the installer turned off.
+
   100% ZERO-CONFIG: Runs fully automated without any interactive Y/N prompts.
 
   -KeepObs : skip step 7, so OBS Studio and its settings (your other scenes
@@ -187,6 +189,12 @@ if (Test-Path $vstCache) {
 } else {
     Write-Skip 'OBS VST cache not found'
 }
+Write-Host ''
+
+# ---- Windows audio enhancements (before the audio services restart) --------
+Write-Host '--- Windows microphone enhancements ---' -ForegroundColor Yellow
+try { & (Join-Path $scriptDir 'Set-MicEnhancements.ps1') -Restore }
+catch { Write-Warn "Could not restore microphone enhancements: $($_.Exception.Message)" }
 Write-Host ''
 
 # ===========================================================================

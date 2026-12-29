@@ -57,19 +57,22 @@ struct Settings {
     /// Check for updates in the background and notify.
     #[serde(default = "yes")]
     auto_check: bool,
+    /// Install new versions of Personal Installer without a click.
+    #[serde(default = "yes")]
+    auto_update: bool,
     /// Where the OBS Mic Filter folder is, if chosen by hand.
     #[serde(default)]
     mic_dir: Option<String>,
     /// Where your portable apps live.
     #[serde(default)]
     portable_dir: Option<String>,
-    /// Apps you unticked (kept unticked next time). IDM and qBittorrent start unticked.
+    /// Apps you unticked (kept unticked next time). IDM, qBittorrent and the two PowerToys apps start unticked.
     #[serde(default = "default_unticked")]
     unticked: Vec<String>,
 }
 
 fn default_unticked() -> Vec<String> {
-    vec!["Tonec.InternetDownloadManager".into(), "qBittorrent.qBittorrent".into()]
+    ["Tonec.InternetDownloadManager", "qBittorrent.qBittorrent", "Microsoft.PowerToys", "lin-ycv.EverythingPowerToys"].map(String::from).to_vec()
 }
 
 fn yes() -> bool {
@@ -78,7 +81,7 @@ fn yes() -> bool {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { dir: None, force: false, log_open: false, tray: true, auto_check: true, mic_dir: None, portable_dir: None, unticked: default_unticked() }
+        Settings { dir: None, force: false, log_open: false, tray: true, auto_check: true, auto_update: true, mic_dir: None, portable_dir: None, unticked: default_unticked() }
     }
 }
 
@@ -185,6 +188,7 @@ pub struct VibeApp {
     confirm_mic_remove: bool,
     tray_mode: bool,
     auto_check: bool,
+    auto_update: bool,
     autostart: bool,
     start_hidden: bool,
     /// Last self-update message written to the log (so it's logged once).
@@ -244,12 +248,14 @@ impl VibeApp {
             confirm_mic_remove: false,
             tray_mode: settings.tray,
             auto_check: settings.auto_check,
+            auto_update: settings.auto_update,
             autostart: tray::autostart(),
             start_hidden: std::env::args().any(|a| a == "--tray"),
             upd_logged: String::new(),
             told_tray: false,
         };
         tray::set_auto(settings.auto_check);
+        updater::set_auto(settings.auto_update);
         app.set_dir(dir);
         if !app.admin {
             app.push_log(Level::Warn, "Not running as administrator: installs may fail. Click \"Not admin\" to restart as admin.");
@@ -330,7 +336,8 @@ impl VibeApp {
     }
 
     fn start(&mut self, job: Job) {
-        if self.busy.is_some() {
+        // The app is about to restart into its new version.
+        if self.busy.is_some() || updater::installing() {
             return;
         }
         self.busy = Some(job.title());
@@ -853,9 +860,6 @@ impl VibeApp {
         if new.is_empty() {
             return;
         }
-        for (i, r) in self.rows.iter_mut().enumerate() {
-            r.selected = i >= first_new;
-        }
         if install {
             self.start(Job::UpdateInstall(new, false));
         } else {
@@ -1026,6 +1030,7 @@ impl VibeApp {
                 "Downloading the new version".into(),
                 None,
             ),
+            updater::State::Waiting => ("Update ready…".into(), "Restarts into the new version when the current job is done".into(), None),
             updater::State::Installing => ("Restarting…".into(), "Replacing the app's files".into(), None),
             _ => return,
         };
@@ -1041,6 +1046,7 @@ impl VibeApp {
     fn log_update_state(&mut self) {
         let (lvl, msg) = match updater::state() {
             updater::State::Available(r) => (Level::Action, format!("Personal Installer {} is available (you have {}). Click \"Update\" in the title bar.", r.version, updater::VERSION)),
+            updater::State::Waiting => (Level::Info, "The update is downloaded. It installs when the current job is done.".into()),
             updater::State::Installing => (Level::Action, "Installing the update. The app restarts by itself.".into()),
             updater::State::Failed(e) => (Level::Warn, e),
             _ => return,
@@ -1300,6 +1306,7 @@ impl VibeApp {
                         updater::State::UpToDate => ("Up to date".into(), GREEN),
                         updater::State::Available(r) => (format!("Version {} is available", r.version), ACCENT_SOFT),
                         updater::State::Downloading(p) => (format!("Downloading {}", p.map(|p| format!("{:.0}%", p * 100.0)).unwrap_or_default()), ACCENT_SOFT),
+                        updater::State::Waiting => ("Waiting for the current job…".into(), ACCENT_SOFT),
                         updater::State::Installing => ("Installing…".into(), ACCENT_SOFT),
                         updater::State::Failed(e) => (e, YELLOW),
                     };
@@ -1316,7 +1323,10 @@ impl VibeApp {
                         updater::check_bg();
                     }
                 });
-                faint(ui, "Checked at start and every 12 hours. Downloads come from the app's GitHub releases.");
+                if ui.checkbox(&mut self.auto_update, "Update Personal Installer automatically").on_hover_text("Installs new versions by itself and restarts, never while a job is running. Your settings stay.").changed() {
+                    updater::set_auto(self.auto_update);
+                }
+                faint(ui, "Checked at start and every 12 hours. Downloads come straight from the app's GitHub releases.");
                 ui.add_space(10.0);
                 section(ui, "OFFLINE PACK");
                 ui.label(
@@ -2046,6 +2056,12 @@ fn setup_style(ctx: &egui::Context) {
 
 impl eframe::App for VibeApp {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Started quietly: eframe shows the window after painting the first
+        // frame, so hide it on the one after that.
+        if self.sized && self.start_hidden && tray::active() {
+            self.start_hidden = false;
+            tray::hide_main();
+        }
         // eframe may restore an old saved window size that no longer fits the
         // screen, so set the fitted size and position on the first frame.
         if !self.sized {
@@ -2056,15 +2072,7 @@ impl eframe::App for VibeApp {
                 self.push_log(Level::Ok, format!("Personal Installer was updated to version {}.", updater::VERSION));
             }
             // `--update-now`: check and install an app update without clicks.
-            if std::env::args().any(|a| a == "--update-now") {
-                std::thread::spawn(|| {
-                    if let Some(r) = updater::check() {
-                        updater::update_bg(r);
-                    }
-                });
-            } else {
-                updater::check_bg();
-            }
+            updater::check_at_start(std::env::args().any(|a| a == "--update-now"));
             let (size, pos) = crate::fit_to_screen();
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(size.into()));
             ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos.into()));
@@ -2076,7 +2084,7 @@ impl eframe::App for VibeApp {
                 if let RawWindowHandle::Win32(w) = h.as_raw() {
                     tray::init(w.hwnd.get(), ctx.clone());
                     if self.start_hidden {
-                        tray::hide_main();
+                        ctx.request_repaint();
                     }
                 }
             }
@@ -2208,11 +2216,17 @@ impl eframe::App for VibeApp {
                 log_open: self.log_open,
                 tray: self.tray_mode,
                 auto_check: self.auto_check,
+                auto_update: self.auto_update,
                 mic_dir: self.mic_dir.as_ref().map(|d| d.to_string_lossy().into_owned()),
                 portable_dir: Some(self.portable_dir.to_string_lossy().into_owned()),
                 unticked: self.apps.iter().zip(&self.rows).filter(|(_, r)| !r.selected).map(|(a, _)| a.id.clone()).collect(),
             },
         );
+    }
+
+    /// Only our own settings are saved, not egui's window layout.
+    fn persist_egui_memory(&self) -> bool {
+        false
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -2276,7 +2290,7 @@ const MIC_CHAIN: [(&str, &str, bool); 8] = [
     ("TDR Nova", "dynamic EQ: clean lows, clear voice, soft S sounds", true),
     ("TDR Kotelnikov", "smooth, even loudness", true),
     ("TDR VOS SlickEQ", "warm analog tone", true),
-    ("Gain", "+8 dB", true),
+    ("Gain", "+10 dB", true),
     ("Limiter", "never clips (-1 dB ceiling)", true),
 ];
 

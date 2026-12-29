@@ -96,8 +96,8 @@ fn migrate_old_name() {
 }
 
 fn main() -> eframe::Result {
+    updater::wait_for_old_copy();
     migrate_old_name();
-    updater::cleanup();
     // Installers need admin rights: ask once at startup instead of per app.
     // If the UAC prompt is declined, the app still opens and shows a warning.
     // One copy only: a second launch brings the running one to the front.
@@ -109,6 +109,9 @@ fn main() -> eframe::Result {
     if !is_admin() && !no_elevate && relaunch_elevated() {
         return Ok(());
     }
+
+    // Only now: an earlier exit above must not clear a running copy's download.
+    updater::cleanup();
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -125,8 +128,9 @@ fn main() -> eframe::Result {
         // Always size to the current screen instead of restoring an old size
         // that may not fit (e.g. after moving from a bigger monitor).
         persist_window: false,
-        // Portable: settings live next to the exe, nothing in AppData.
-        persistence_path: std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(DATA_DIR))),
+        // Portable: settings live next to the exe, nothing in AppData. This must
+        // be a file: with a folder, nothing is ever saved.
+        persistence_path: std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(DATA_DIR).join("settings.ron"))),
         ..Default::default()
     };
     eframe::run_native("Personal Installer", options, Box::new(|cc| Ok(Box::new(gui::VibeApp::new(cc)))))

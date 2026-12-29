@@ -32,16 +32,19 @@ if ($LASTEXITCODE) { throw 'Build failed' }
 
 # 2. Package
 $dist = Join-Path $PWD 'dist'
-$stage = Join-Path $dist 'Personal Installer'
-if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
-New-Item -ItemType Directory $stage | Out-Null
+# Staged under target\: dist\Personal Installer may be a copy in use, with its
+# own settings, so it is never deleted.
+$pack = Join-Path $PWD 'target\package'
+$stage = Join-Path $pack 'Personal Installer'
+if (Test-Path $pack) { Remove-Item $pack -Recurse -Force }
+New-Item -ItemType Directory $stage, $dist -Force | Out-Null
 Copy-Item 'target\release\PersonalInstaller.exe' $stage
 robocopy 'OBS Mic Filter' (Join-Path $stage 'OBS Mic Filter') /E /XD .git archive /XF .gitignore *.log /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw 'Copying OBS Mic Filter failed' }
 $zipName = "PersonalInstaller-$Version.zip"
 $zip = Join-Path $dist $zipName
 # tar writes forward slashes (Compress-Archive on PowerShell 5 does not).
-& (Join-Path $env:SystemRoot 'System32\tar.exe') -a -c -f $zip -C $dist 'Personal Installer'
+& (Join-Path $env:SystemRoot 'System32\tar.exe') -a -c -f $zip -C $pack 'Personal Installer'
 if ($LASTEXITCODE) { throw 'Zipping failed' }
 $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 
@@ -58,9 +61,12 @@ Copy-Item latest.json $dist
 # 4. Commit, tag, push, release
 git add -A
 git commit -m "Release $Tag" | Out-Null
+if ($LASTEXITCODE) { throw 'git commit failed' }
 git tag $Tag
 git push origin HEAD:main
+if ($LASTEXITCODE) { throw 'git push failed' }
 git push origin $Tag
+if ($LASTEXITCODE) { throw 'Pushing the tag failed' }
 $title = "Personal Installer $Version"
 $body = if ($Notes) { $Notes } else { "Personal Installer $Version" }
 gh release create $Tag $zip (Join-Path $dist 'latest.json') --repo $Repo --title $title --notes $body

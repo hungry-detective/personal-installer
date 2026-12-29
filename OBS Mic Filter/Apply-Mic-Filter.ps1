@@ -9,7 +9,9 @@
       (auto-detected for Windows 10 / 11),
     - installing the VB-Audio Virtual Cable (VB-CABLE) driver,
     - setting VB-CABLE "CABLE Input" as the OBS Monitoring Device
-      (Settings > Audio > Advanced > Monitoring Device).
+      (Settings > Audio > Advanced > Monitoring Device),
+    - turning off Windows audio enhancements (Voice Clarity) for the
+      default microphone, so noise is not removed twice.
 
   Final mic filter chain (Back Office scene collection, AuxAudioDevice1):
     1. Noise Suppression      (RNNoise)               ENABLED
@@ -17,7 +19,7 @@
     3. TDR Nova               (dynamic EQ)            ENABLED
     4. TDR Kotelnikov         (transparent compressor) ENABLED
     5. TDR VOS SlickEQ        (final tone / warmth)   ENABLED
-    6. Gain                   (+8 dB)                 ENABLED
+    6. Gain                   (+10 dB)                ENABLED
     7. Limiter                (built-in, -1 dB)       ENABLED
 
   Fully automatic: detects what is already installed and only does what is
@@ -50,22 +52,26 @@ $ProfileName          = 'Back Office'
 $ProfileDirName       = 'Back_Office'
 
 # --- VST chunk data (exact binary VST2 chunks with OBS VC2! header + 4-byte length prefix) ---
-# Kotelnikov: thresh=-26, ratio=3.0, attack=3.0, rel_peak=80, rel_rms=180,
-#             makeup=+6.5, out_gain=+3.5, sc_hp=80Hz, quality=Precise, mode=Stereo
-$KotelnikovChunkData = 'VkMyIXYEAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSS290ZWxuaWtvdiB0aHJlc2hvbGRQYXJhbT0iLTI2LjAiIHBlYWtDcmVzdFBhcmFtPSIzLjAiIHNvZnRLbmVlUGFyYW09IjEuMCIgcmF0aW9QYXJhbT0iMy4wIiBhdHRhY2tQYXJhbT0iMy4wIiByZWxlYXNlUGVha1BhcmFtPSI4MCIgcmVsZWFzZVJNU1BhcmFtPSIxODAiIG1ha2VVcFBhcmFtPSI2LjUiIGRyeU1peFBhcmFtPSJvZmYiIGRyeVdldFBhcmFtPSIwLjAiIGRyeU1peE1vZGVQYXJhbT0iRHJ5IE1peCIgb3V0R2FpblBhcmFtPSIzLjUiIGtleUhQRnJlcXVlbmN5UGFyYW09IjgwIiBrZXlIUFNsb3BlUGFyYW09IjNkQi9vY3QiIGtleVN0ZXJlb0RpZmZQYXJhbT0iODAiIGRlbHRhUGFyYW09Ik9mZiIgYnlwYXNzUGFyYW09Ik9mZiIgcXVhbGl0eVBhcmFtPSJQcmVjaXNlIiBtb2RlUGFyYW09IlN0ZXJlbyIgZ3JEaXNwU2NhbGVQYXJhbT0iMCIgZ3JEaXNwTW9kZVBhcmFtPSJHYWluIFJlZHVjdGlvbiI+PGxvZ2ljYWwgdGhyZXNob2xkUGFyYW09Ii0yNi4wIiBwZWFrQ3Jlc3RQYXJhbT0iMy4wIiBzb2Z0S25lZVBhcmFtPSIxLjAiIHJhdGlvUGFyYW09IjMuMCIgYXR0YWNrUGFyYW09IjMuMCIgcmVsZWFzZVBlYWtQYXJhbT0iODAuMCIgcmVsZWFzZVJNU1BhcmFtPSIxODAuMCIgbWFrZVVwUGFyYW09IjYuNSIgZHJ5TWl4UGFyYW09Ii02MC4wIiBkcnlXZXRQYXJhbT0iMC4wIiBkcnlNaXhNb2RlUGFyYW09IjAuMCIgb3V0R2FpblBhcmFtPSIzLjUiIGtleUhQRnJlcXVlbmN5UGFyYW09IjgwLjAiIGtleUhQU2xvcGVQYXJhbT0iMS4wIiBrZXlTdGVyZW9EaWZmUGFyYW09IjgwLjAiIGRlbHRhUGFyYW09IjAuMCIgYnlwYXNzUGFyYW09IjAuMCIgcXVhbGl0eVBhcmFtPSIxLjAiIG1vZGVQYXJhbT0iMS4wIiBnckRpc3BTY2FsZVBhcmFtPSIwLjAiIGdyRGlzcE1vZGVQYXJhbT0iMC4wIi8+PHByZXNldHMgYWN0aXZlPSIxIj48cHJlc2V0IF9Ob189IjEiIF9OYW1lXz0iRGVmYXVsdCIvPjwvcHJlc2V0cz48QSBfQWN0aXZlXz0iMSIvPjxCIF9BY3RpdmVfPSIwIiBfTGlua2VkXz0iMSIvPjx1bmRvLz48aW5mbyB2ZXJzaW9uPSIxLjYuNyIvPjxwYXJhbSBpbnN0YW5jZT0iVERSIEtvdGVsbmlrb3YgKDEpIi8+PC9URFJLb3RlbG5pa292PgA='
+# The ChunkHash values are the MD5 of each plugin .dll (that is what OBS checks),
+# so they only change when a .dll is replaced, not when a setting changes.
+# Kotelnikov: thresh=-28, ratio=3.0, attack=1.0, rel_peak=80, rel_rms=180,
+#             makeup=+7.0, out_gain=0, sc_hp=80Hz, quality=Precise, mode=Stereo
+$KotelnikovChunkData = 'VkMyIXYEAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSS290ZWxuaWtvdiB0aHJlc2hvbGRQYXJhbT0iLTI4LjAiIHBlYWtDcmVzdFBhcmFtPSIzLjAiIHNvZnRLbmVlUGFyYW09IjEuMCIgcmF0aW9QYXJhbT0iMy4wIiBhdHRhY2tQYXJhbT0iMS4wIiByZWxlYXNlUGVha1BhcmFtPSI4MCIgcmVsZWFzZVJNU1BhcmFtPSIxODAiIG1ha2VVcFBhcmFtPSI3LjAiIGRyeU1peFBhcmFtPSJvZmYiIGRyeVdldFBhcmFtPSIwLjAiIGRyeU1peE1vZGVQYXJhbT0iRHJ5IE1peCIgb3V0R2FpblBhcmFtPSIwLjAiIGtleUhQRnJlcXVlbmN5UGFyYW09IjgwIiBrZXlIUFNsb3BlUGFyYW09IjNkQi9vY3QiIGtleVN0ZXJlb0RpZmZQYXJhbT0iODAiIGRlbHRhUGFyYW09Ik9mZiIgYnlwYXNzUGFyYW09Ik9mZiIgcXVhbGl0eVBhcmFtPSJQcmVjaXNlIiBtb2RlUGFyYW09IlN0ZXJlbyIgZ3JEaXNwU2NhbGVQYXJhbT0iMCIgZ3JEaXNwTW9kZVBhcmFtPSJHYWluIFJlZHVjdGlvbiI+PGxvZ2ljYWwgdGhyZXNob2xkUGFyYW09Ii0yOC4wIiBwZWFrQ3Jlc3RQYXJhbT0iMy4wIiBzb2Z0S25lZVBhcmFtPSIxLjAiIHJhdGlvUGFyYW09IjMuMCIgYXR0YWNrUGFyYW09IjEuMCIgcmVsZWFzZVBlYWtQYXJhbT0iODAuMCIgcmVsZWFzZVJNU1BhcmFtPSIxODAuMCIgbWFrZVVwUGFyYW09IjcuMCIgZHJ5TWl4UGFyYW09Ii02MC4wIiBkcnlXZXRQYXJhbT0iMC4wIiBkcnlNaXhNb2RlUGFyYW09IjAuMCIgb3V0R2FpblBhcmFtPSIwLjAiIGtleUhQRnJlcXVlbmN5UGFyYW09IjgwLjAiIGtleUhQU2xvcGVQYXJhbT0iMS4wIiBrZXlTdGVyZW9EaWZmUGFyYW09IjgwLjAiIGRlbHRhUGFyYW09IjAuMCIgYnlwYXNzUGFyYW09IjAuMCIgcXVhbGl0eVBhcmFtPSIxLjAiIG1vZGVQYXJhbT0iMS4wIiBnckRpc3BTY2FsZVBhcmFtPSIwLjAiIGdyRGlzcE1vZGVQYXJhbT0iMC4wIi8+PHByZXNldHMgYWN0aXZlPSIxIj48cHJlc2V0IF9Ob189IjEiIF9OYW1lXz0iRGVmYXVsdCIvPjwvcHJlc2V0cz48QSBfQWN0aXZlXz0iMSIvPjxCIF9BY3RpdmVfPSIwIiBfTGlua2VkXz0iMSIvPjx1bmRvLz48aW5mbyB2ZXJzaW9uPSIxLjYuNyIvPjxwYXJhbSBpbnN0YW5jZT0iVERSIEtvdGVsbmlrb3YgKDEpIi8+PC9URFJLb3RlbG5pa292PgA='
 $KotelnikovChunkHash = 'a35263ec901fa565f86c53ad32bbeb16'
 
 # Nova (Free Edition): HP 60Hz 24dB, LP 30kHz 24dB,
-#                      Band 1: 120Hz HighShelf +2.0dB, Band 2: 180Hz Bell -1.5dB,
-#                      Band 3: 3000Hz Bell +1.5dB Dyn (thr -30, rat 2, att 10, rel 100),
-#                      Band 4: 8000Hz HighShelf -3.0dB Dyn (thr -33, rat 3, att 1, rel 50),
+#                      Band 1: 120Hz HighShelf +2.5dB, Band 2: 180Hz Bell -1.0dB,
+#                      Band 3: 3000Hz Bell +1.0dB Dyn (thr -30, rat 2, att 10, rel 100),
+#                      Band 4: 8000Hz HighShelf -2.0dB Dyn (thr -33, rat 3, att 1, rel 50),
 #                      Dry 100%, Gain +5dB, EQ AutoGain On
-$NovaChunkData = 'VkMyIWINAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSTm92YSBiYW5kU2VsZWN0ZWRfMT0iT2ZmIiBiYW5kQWN0aXZlXzE9Ik9uIiBiYW5kR2Fpbl8xPSIyLjAiIGJhbmRRXzE9IjAuNTAiIGJhbmRGcmVxXzE9IjEyMCIgYmFuZFR5cGVfMT0iSGlnaCBTIiBiYW5kRHluQWN0aXZlXzE9Ik9uIiBiYW5kRHluVGhyZXNob2xkXzE9IjAuMCIgYmFuZER5blJhdGlvXzE9IjIuMCIgYmFuZER5blNwbGl0XzE9Ik9uIiBiYW5kRHluQXR0YWNrXzE9IjIwIiBiYW5kRHluUmVsZWFzZV8xPSIyMDAiIGJhbmRTZWxlY3RlZF8yPSJPZmYiIGJhbmRBY3RpdmVfMj0iT24iIGJhbmRHYWluXzI9Ii0xLjUiIGJhbmRRXzI9IjEuMDAiIGJhbmRGcmVxXzI9IjE4MCIgYmFuZFR5cGVfMj0iQmVsbCIgYmFuZER5bkFjdGl2ZV8yPSJPbiIgYmFuZER5blRocmVzaG9sZF8yPSIwLjAiIGJhbmREeW5SYXRpb18yPSIyLjAiIGJhbmREeW5TcGxpdF8yPSJPbiIgYmFuZER5bkF0dGFja18yPSIxMCIgYmFuZER5blJlbGVhc2VfMj0iMTgwIiBiYW5kU2VsZWN0ZWRfMz0iT2ZmIiBiYW5kQWN0aXZlXzM9Ik9uIiBiYW5kR2Fpbl8zPSIxLjUiIGJhbmRRXzM9IjEuMDAiIGJhbmRGcmVxXzM9IjMwMDAiIGJhbmRUeXBlXzM9IkJlbGwiIGJhbmREeW5BY3RpdmVfMz0iT24iIGJhbmREeW5UaHJlc2hvbGRfMz0iLTMwLjAiIGJhbmREeW5SYXRpb18zPSIyLjAiIGJhbmREeW5TcGxpdF8zPSJPbiIgYmFuZER5bkF0dGFja18zPSIxMCIgYmFuZER5blJlbGVhc2VfMz0iMTAwIiBiYW5kU2VsZWN0ZWRfND0iT2ZmIiBiYW5kQWN0aXZlXzQ9Ik9uIiBiYW5kR2Fpbl80PSItMy4wIiBiYW5kUV80PSIxLjYwIiBiYW5kRnJlcV80PSI4MDAwIiBiYW5kVHlwZV80PSJIaWdoIFMiIGJhbmREeW5BY3RpdmVfND0iT24iIGJhbmREeW5UaHJlc2hvbGRfND0iLTMzLjAiIGJhbmREeW5SYXRpb180PSIzLjAiIGJhbmREeW5TcGxpdF80PSJPbiIgYmFuZER5bkF0dGFja180PSIxLjAiIGJhbmREeW5SZWxlYXNlXzQ9IjUwIiBocFNlbGVjdGVkX21hc3Rlcj0iT2ZmIiBocEFjdGl2ZV9tYXN0ZXI9Ik9uIiBocEZyZXFfbWFzdGVyPSI2MCIgaHBUeXBlX21hc3Rlcj0iMjRkQi9vY3QiIGxwU2VsZWN0ZWRfbWFzdGVyPSJPZmYiIGxwQWN0aXZlX21hc3Rlcj0iT24iIGxwRnJlcV9tYXN0ZXI9IjMwMDAwIiBscFR5cGVfbWFzdGVyPSIyNGRCL29jdCIgYmFuZEdhaW5fd2lkZT0iMC4wIiBiYW5kRHluQWN0aXZlX3dpZGU9Ik9uIiBiYW5kRHluVGhyZXNob2xkX3dpZGU9IjAuMCIgYmFuZER5blJhdGlvX3dpZGU9IjEuNSIgYmFuZER5bkF0dGFja193aWRlPSI4LjAiIGJhbmREeW5SZWxlYXNlX3dpZGU9IjIwMCIgYnlwYXNzX21hc3Rlcj0iT2ZmIiBkZWx0YV9tYXN0ZXI9Ik9mZiIgZHJ5TWl4X21hc3Rlcj0iMTAwLjAiIGdhaW5fbWFzdGVyPSI1LjAiIGVxQXV0b0dhaW5QYXJhbT0iT24iIHF1YWxpdHlQYXJhbT0iUHJlY2lzZS0iIGNoYW5uZWxzUGFyYW09IlN0ZXJlbyIgYW5hbHl6ZXJNb2RlUGFyYW09IkFuYWx5emVyOiBPdXQiIGRpc3BsYXlFcVJhbmdlUGFyYW09Ii0vKyAxMiBkQiIgZGlzcGxheUZGVFJhbmdlUGFyYW09IjQ4IGRCIiBzaWRlY2hhaW5Nb2RlUGFyYW09IkludCBTQyIgYW5hbHl6ZXJTcGVlZFBhcmFtPSJOb3JtYWwiIHNvbG89Ik9mZiI+PGxvZ2ljYWwgYmFuZFNlbGVjdGVkXzE9IjAuMCIgYmFuZEFjdGl2ZV8xPSIxLjAiIGJhbmRHYWluXzE9IjIuMCIgYmFuZFFfMT0iMC41IiBiYW5kRnJlcV8xPSIxMjAuMCIgYmFuZFR5cGVfMT0iMi4wIiBiYW5kRHluQWN0aXZlXzE9IjEuMCIgYmFuZER5blRocmVzaG9sZF8xPSIwLjAiIGJhbmREeW5SYXRpb18xPSIyLjAiIGJhbmREeW5TcGxpdF8xPSIxLjAiIGJhbmREeW5BdHRhY2tfMT0iMjAuMCIgYmFuZER5blJlbGVhc2VfMT0iMjAwLjAiIGJhbmRTZWxlY3RlZF8yPSIwLjAiIGJhbmRBY3RpdmVfMj0iMS4wIiBiYW5kR2Fpbl8yPSItMS41IiBiYW5kUV8yPSIxLjAiIGJhbmRGcmVxXzI9IjE4MC4wIiBiYW5kVHlwZV8yPSIxLjAiIGJhbmREeW5BY3RpdmVfMj0iMS4wIiBiYW5kRHluVGhyZXNob2xkXzI9IjAuMCIgYmFuZER5blJhdGlvXzI9IjIuMCIgYmFuZER5blNwbGl0XzI9IjEuMCIgYmFuZER5bkF0dGFja18yPSIxMC4wIiBiYW5kRHluUmVsZWFzZV8yPSIxODAuMCIgYmFuZFNlbGVjdGVkXzM9IjAuMCIgYmFuZEFjdGl2ZV8zPSIxLjAiIGJhbmRHYWluXzM9IjEuNSIgYmFuZFFfMz0iMS4wIiBiYW5kRnJlcV8zPSIzMDAwLjAiIGJhbmRUeXBlXzM9IjEuMCIgYmFuZER5bkFjdGl2ZV8zPSIxLjAiIGJhbmREeW5UaHJlc2hvbGRfMz0iLTMwLjAiIGJhbmREeW5SYXRpb18zPSIyLjAiIGJhbmREeW5TcGxpdF8zPSIxLjAiIGJhbmREeW5BdHRhY2tfMz0iMTAuMCIgYmFuZER5blJlbGVhc2VfMz0iMTAwLjAiIGJhbmRTZWxlY3RlZF80PSIwLjAiIGJhbmRBY3RpdmVfND0iMS4wIiBiYW5kR2Fpbl80PSItMy4wIiBiYW5kUV80PSIxLjYiIGJhbmRGcmVxXzQ9IjgwMDAuMCIgYmFuZFR5cGVfND0iMi4wIiBiYW5kRHluQWN0aXZlXzQ9IjEuMCIgYmFuZER5blRocmVzaG9sZF80PSItMzMuMCIgYmFuZER5blJhdGlvXzQ9IjMuMCIgYmFuZER5blNwbGl0XzQ9IjEuMCIgYmFuZER5bkF0dGFja180PSIxLjAiIGJhbmREeW5SZWxlYXNlXzQ9IjUwLjAiIGhwU2VsZWN0ZWRfbWFzdGVyPSIwLjAiIGhwQWN0aXZlX21hc3Rlcj0iMS4wIiBocEZyZXFfbWFzdGVyPSI2MC4wIiBocFR5cGVfbWFzdGVyPSIyLjAiIGxwU2VsZWN0ZWRfbWFzdGVyPSIwLjAiIGxwQWN0aXZlX21hc3Rlcj0iMS4wIiBscEZyZXFfbWFzdGVyPSIzMDAwMC4wIiBscFR5cGVfbWFzdGVyPSIyLjAiIGJhbmRHYWluX3dpZGU9IjAuMCIgYmFuZER5bkFjdGl2ZV93aWRlPSIxLjAiIGJhbmREeW5UaHJlc2hvbGRfd2lkZT0iMC4wIiBiYW5kRHluUmF0aW9fd2lkZT0iMS41IiBiYW5kRHluQXR0YWNrX3dpZGU9IjguMCIgYmFuZER5blJlbGVhc2Vfd2lkZT0iMjAwLjAiIGJ5cGFzc19tYXN0ZXI9IjAuMCIgZGVsdGFfbWFzdGVyPSIwLjAiIGRyeU1peF9tYXN0ZXI9IjEwMC4wIiBnYWluX21hc3Rlcj0iNS4wIiBlcUF1dG9HYWluUGFyYW09IjEuMCIgcXVhbGl0eVBhcmFtPSIyLjAiIGNoYW5uZWxzUGFyYW09IjEuMCIgYW5hbHl6ZXJNb2RlUGFyYW09IjEuMCIgZGlzcGxheUVxUmFuZ2VQYXJhbT0iMC4wIiBkaXNwbGF5RkZUUmFuZ2VQYXJhbT0iMC4wIiBzaWRlY2hhaW5Nb2RlUGFyYW09IjAuMCIgYW5hbHl6ZXJTcGVlZFBhcmFtPSIxLjAiIHNvbG89IjAuMCIvPjxwcmVzZXRzIGFjdGl2ZT0iMSI+PHByZXNldCBfTm9fPSIxIiBfTmFtZV89IkRlZmF1bHQiLz48L3ByZXNldHM+PEEgX0FjdGl2ZV89IjEiLz48QiBfQWN0aXZlXz0iMCIgX0xpbmtlZF89IjEiLz48dW5kby8+PGluZm8gdmVyc2lvbj0iMi4yLjIiLz48cGFyYW0gaW5zdGFuY2U9IlREUiBOb3ZhICgxKSIvPjwvVERSTm92YT4A'
+$NovaChunkData = 'VkMyIWINAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSTm92YSBiYW5kU2VsZWN0ZWRfMT0iT2ZmIiBiYW5kQWN0aXZlXzE9Ik9uIiBiYW5kR2Fpbl8xPSIyLjUiIGJhbmRRXzE9IjAuNTAiIGJhbmRGcmVxXzE9IjEyMCIgYmFuZFR5cGVfMT0iSGlnaCBTIiBiYW5kRHluQWN0aXZlXzE9Ik9uIiBiYW5kRHluVGhyZXNob2xkXzE9IjAuMCIgYmFuZER5blJhdGlvXzE9IjIuMCIgYmFuZER5blNwbGl0XzE9Ik9uIiBiYW5kRHluQXR0YWNrXzE9IjIwIiBiYW5kRHluUmVsZWFzZV8xPSIyMDAiIGJhbmRTZWxlY3RlZF8yPSJPZmYiIGJhbmRBY3RpdmVfMj0iT24iIGJhbmRHYWluXzI9Ii0xLjAiIGJhbmRRXzI9IjEuMDAiIGJhbmRGcmVxXzI9IjE4MCIgYmFuZFR5cGVfMj0iQmVsbCIgYmFuZER5bkFjdGl2ZV8yPSJPbiIgYmFuZER5blRocmVzaG9sZF8yPSIwLjAiIGJhbmREeW5SYXRpb18yPSIyLjAiIGJhbmREeW5TcGxpdF8yPSJPbiIgYmFuZER5bkF0dGFja18yPSIxMCIgYmFuZER5blJlbGVhc2VfMj0iMTgwIiBiYW5kU2VsZWN0ZWRfMz0iT2ZmIiBiYW5kQWN0aXZlXzM9Ik9uIiBiYW5kR2Fpbl8zPSIxLjAiIGJhbmRRXzM9IjEuMDAiIGJhbmRGcmVxXzM9IjMwMDAiIGJhbmRUeXBlXzM9IkJlbGwiIGJhbmREeW5BY3RpdmVfMz0iT24iIGJhbmREeW5UaHJlc2hvbGRfMz0iLTMwLjAiIGJhbmREeW5SYXRpb18zPSIyLjAiIGJhbmREeW5TcGxpdF8zPSJPbiIgYmFuZER5bkF0dGFja18zPSIxMCIgYmFuZER5blJlbGVhc2VfMz0iMTAwIiBiYW5kU2VsZWN0ZWRfND0iT2ZmIiBiYW5kQWN0aXZlXzQ9Ik9uIiBiYW5kR2Fpbl80PSItMi4wIiBiYW5kUV80PSIxLjYwIiBiYW5kRnJlcV80PSI4MDAwIiBiYW5kVHlwZV80PSJIaWdoIFMiIGJhbmREeW5BY3RpdmVfND0iT24iIGJhbmREeW5UaHJlc2hvbGRfND0iLTMzLjAiIGJhbmREeW5SYXRpb180PSIzLjAiIGJhbmREeW5TcGxpdF80PSJPbiIgYmFuZER5bkF0dGFja180PSIxLjAiIGJhbmREeW5SZWxlYXNlXzQ9IjUwIiBocFNlbGVjdGVkX21hc3Rlcj0iT2ZmIiBocEFjdGl2ZV9tYXN0ZXI9Ik9uIiBocEZyZXFfbWFzdGVyPSI2MCIgaHBUeXBlX21hc3Rlcj0iMjRkQi9vY3QiIGxwU2VsZWN0ZWRfbWFzdGVyPSJPZmYiIGxwQWN0aXZlX21hc3Rlcj0iT24iIGxwRnJlcV9tYXN0ZXI9IjMwMDAwIiBscFR5cGVfbWFzdGVyPSIyNGRCL29jdCIgYmFuZEdhaW5fd2lkZT0iMC4wIiBiYW5kRHluQWN0aXZlX3dpZGU9Ik9uIiBiYW5kRHluVGhyZXNob2xkX3dpZGU9IjAuMCIgYmFuZER5blJhdGlvX3dpZGU9IjEuNSIgYmFuZER5bkF0dGFja193aWRlPSI4LjAiIGJhbmREeW5SZWxlYXNlX3dpZGU9IjIwMCIgYnlwYXNzX21hc3Rlcj0iT2ZmIiBkZWx0YV9tYXN0ZXI9Ik9mZiIgZHJ5TWl4X21hc3Rlcj0iMTAwLjAiIGdhaW5fbWFzdGVyPSI1LjAiIGVxQXV0b0dhaW5QYXJhbT0iT24iIHF1YWxpdHlQYXJhbT0iUHJlY2lzZS0iIGNoYW5uZWxzUGFyYW09IlN0ZXJlbyIgYW5hbHl6ZXJNb2RlUGFyYW09IkFuYWx5emVyOiBPdXQiIGRpc3BsYXlFcVJhbmdlUGFyYW09Ii0vKyAxMiBkQiIgZGlzcGxheUZGVFJhbmdlUGFyYW09IjQ4IGRCIiBzaWRlY2hhaW5Nb2RlUGFyYW09IkludCBTQyIgYW5hbHl6ZXJTcGVlZFBhcmFtPSJOb3JtYWwiIHNvbG89Ik9mZiI+PGxvZ2ljYWwgYmFuZFNlbGVjdGVkXzE9IjAuMCIgYmFuZEFjdGl2ZV8xPSIxLjAiIGJhbmRHYWluXzE9IjIuNSIgYmFuZFFfMT0iMC41IiBiYW5kRnJlcV8xPSIxMjAuMCIgYmFuZFR5cGVfMT0iMi4wIiBiYW5kRHluQWN0aXZlXzE9IjEuMCIgYmFuZER5blRocmVzaG9sZF8xPSIwLjAiIGJhbmREeW5SYXRpb18xPSIyLjAiIGJhbmREeW5TcGxpdF8xPSIxLjAiIGJhbmREeW5BdHRhY2tfMT0iMjAuMCIgYmFuZER5blJlbGVhc2VfMT0iMjAwLjAiIGJhbmRTZWxlY3RlZF8yPSIwLjAiIGJhbmRBY3RpdmVfMj0iMS4wIiBiYW5kR2Fpbl8yPSItMS4wIiBiYW5kUV8yPSIxLjAiIGJhbmRGcmVxXzI9IjE4MC4wIiBiYW5kVHlwZV8yPSIxLjAiIGJhbmREeW5BY3RpdmVfMj0iMS4wIiBiYW5kRHluVGhyZXNob2xkXzI9IjAuMCIgYmFuZER5blJhdGlvXzI9IjIuMCIgYmFuZER5blNwbGl0XzI9IjEuMCIgYmFuZER5bkF0dGFja18yPSIxMC4wIiBiYW5kRHluUmVsZWFzZV8yPSIxODAuMCIgYmFuZFNlbGVjdGVkXzM9IjAuMCIgYmFuZEFjdGl2ZV8zPSIxLjAiIGJhbmRHYWluXzM9IjEuMCIgYmFuZFFfMz0iMS4wIiBiYW5kRnJlcV8zPSIzMDAwLjAiIGJhbmRUeXBlXzM9IjEuMCIgYmFuZER5bkFjdGl2ZV8zPSIxLjAiIGJhbmREeW5UaHJlc2hvbGRfMz0iLTMwLjAiIGJhbmREeW5SYXRpb18zPSIyLjAiIGJhbmREeW5TcGxpdF8zPSIxLjAiIGJhbmREeW5BdHRhY2tfMz0iMTAuMCIgYmFuZER5blJlbGVhc2VfMz0iMTAwLjAiIGJhbmRTZWxlY3RlZF80PSIwLjAiIGJhbmRBY3RpdmVfND0iMS4wIiBiYW5kR2Fpbl80PSItMi4wIiBiYW5kUV80PSIxLjYiIGJhbmRGcmVxXzQ9IjgwMDAuMCIgYmFuZFR5cGVfND0iMi4wIiBiYW5kRHluQWN0aXZlXzQ9IjEuMCIgYmFuZER5blRocmVzaG9sZF80PSItMzMuMCIgYmFuZER5blJhdGlvXzQ9IjMuMCIgYmFuZER5blNwbGl0XzQ9IjEuMCIgYmFuZER5bkF0dGFja180PSIxLjAiIGJhbmREeW5SZWxlYXNlXzQ9IjUwLjAiIGhwU2VsZWN0ZWRfbWFzdGVyPSIwLjAiIGhwQWN0aXZlX21hc3Rlcj0iMS4wIiBocEZyZXFfbWFzdGVyPSI2MC4wIiBocFR5cGVfbWFzdGVyPSIyLjAiIGxwU2VsZWN0ZWRfbWFzdGVyPSIwLjAiIGxwQWN0aXZlX21hc3Rlcj0iMS4wIiBscEZyZXFfbWFzdGVyPSIzMDAwMC4wIiBscFR5cGVfbWFzdGVyPSIyLjAiIGJhbmRHYWluX3dpZGU9IjAuMCIgYmFuZER5bkFjdGl2ZV93aWRlPSIxLjAiIGJhbmREeW5UaHJlc2hvbGRfd2lkZT0iMC4wIiBiYW5kRHluUmF0aW9fd2lkZT0iMS41IiBiYW5kRHluQXR0YWNrX3dpZGU9IjguMCIgYmFuZER5blJlbGVhc2Vfd2lkZT0iMjAwLjAiIGJ5cGFzc19tYXN0ZXI9IjAuMCIgZGVsdGFfbWFzdGVyPSIwLjAiIGRyeU1peF9tYXN0ZXI9IjEwMC4wIiBnYWluX21hc3Rlcj0iNS4wIiBlcUF1dG9HYWluUGFyYW09IjEuMCIgcXVhbGl0eVBhcmFtPSIyLjAiIGNoYW5uZWxzUGFyYW09IjEuMCIgYW5hbHl6ZXJNb2RlUGFyYW09IjEuMCIgZGlzcGxheUVxUmFuZ2VQYXJhbT0iMC4wIiBkaXNwbGF5RkZUUmFuZ2VQYXJhbT0iMC4wIiBzaWRlY2hhaW5Nb2RlUGFyYW09IjAuMCIgYW5hbHl6ZXJTcGVlZFBhcmFtPSIxLjAiIHNvbG89IjAuMCIvPjxwcmVzZXRzIGFjdGl2ZT0iMSI+PHByZXNldCBfTm9fPSIxIiBfTmFtZV89IkRlZmF1bHQiLz48L3ByZXNldHM+PEEgX0FjdGl2ZV89IjEiLz48QiBfQWN0aXZlXz0iMCIgX0xpbmtlZF89IjEiLz48dW5kby8+PGluZm8gdmVyc2lvbj0iMi4yLjIiLz48cGFyYW0gaW5zdGFuY2U9IlREUiBOb3ZhICgxKSIvPjwvVERSTm92YT4A'
 $NovaChunkHash = 'bf6f2faff161c5aebab7c016bc86c51a'
 
-# SlickEQ: Final Tone / Warmth (German, Deep sat 12.0)
-$SlickEqChunkData = 'VkMyIa8EAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSVk9TU2xpY2tFUSBsb3dCYW5kR2FpblBhcmFtPSIyLjAiIGxvd0JhbmRGcmVxUGFyYW09IjkwIiBsb3dCYW5kU2hhcGVQYXJhbT0iU2hlbGYiIG1pZEJhbmRHYWluUGFyYW09IjEuNiIgbWlkQmFuZEZyZXFQYXJhbT0iMTAwMCIgaGlnaEJhbmRHYWluUGFyYW09IjIuMCIgaGlnaEJhbmRGcmVxUGFyYW09Ijk1MDAiIGhpZ2hCYW5kU2hhcGVQYXJhbT0iU2hlbGYiIGVxTW9kZWxQYXJhbT0iR2VybWFuIiBlcVNhdFBhcmFtPSJPbiIgaHBGcmVxUGFyYW09IjMwIiBvdXRTYXRNb2RlbFBhcmFtPSJEZWVwIiBvdXRTYXREcml2ZVBhcmFtPSIxMi4wIiBvdXRHYWluUGFyYW09IjAuMCIgYnlwYXNzUGFyYW09Ik9mZiIgbW9kZVBhcmFtPSJTdGVyZW8iIGxvd0JhbmRCeXBhc3NQYXJhbT0iT2ZmIiBtaWRCYW5kQnlwYXNzUGFyYW09Ik9mZiIgaGlnaEJhbmRCeXBhc3NQYXJhbT0iT2ZmIiBhdXRvR2FpblBhcmFtPSJPbiIgcXVhbGl0eVBhcmFtPSJGdWxsIj48bG9naWNhbCBsb3dCYW5kR2FpblBhcmFtPSIyLjAiIGxvd0JhbmRGcmVxUGFyYW09IjkwLjAiIGxvd0JhbmRTaGFwZVBhcmFtPSIwLjAiIG1pZEJhbmRHYWluUGFyYW09IjEuNiIgbWlkQmFuZEZyZXFQYXJhbT0iMTAwMC4wIiBoaWdoQmFuZEdhaW5QYXJhbT0iMi4wIiBoaWdoQmFuZEZyZXFQYXJhbT0iOTUwMC4wIiBoaWdoQmFuZFNoYXBlUGFyYW09IjAuMCIgZXFNb2RlbFBhcmFtPSIyLjAiIGVxU2F0UGFyYW09IjEuMCIgaHBGcmVxUGFyYW09IjMwLjAiIG91dFNhdE1vZGVsUGFyYW09IjMuMCIgb3V0U2F0RHJpdmVQYXJhbT0iMTIuMCIgb3V0R2FpblBhcmFtPSIwLjAiIGJ5cGFzc1BhcmFtPSIwLjAiIG1vZGVQYXJhbT0iMS4wIiBsb3dCYW5kQnlwYXNzUGFyYW09IjAuMCIgbWlkQmFuZEJ5cGFzc1BhcmFtPSIwLjAiIGhpZ2hCYW5kQnlwYXNzUGFyYW09IjAuMCIgYXV0b0dhaW5QYXJhbT0iMS4wIiBxdWFsaXR5UGFyYW09IjAuMCIvPjxwcmVzZXRzIGFjdGl2ZT0iNyI+PHByZXNldCBfTm9fPSI3IiBfTmFtZV89Ik1hc3RlcmluZyAxIi8+PC9wcmVzZXRzPjxBIF9BY3RpdmVfPSIxIi8+PEIgX0FjdGl2ZV89IjAiIF9MaW5rZWRfPSIxIi8+PHVuZG8vPjxpbmZvIHZlcnNpb249IjEuMy45Ii8+PHBhcmFtIGluc3RhbmNlPSJURVIgVk9TIFNsaWNrRVEgKDEpIi8+PC9URFJWT1NTbGlja0VRPgA='
+# SlickEQ: Final Tone / Warmth (German, Deep sat 2.0, low +2.5dB, mid 0dB, high +3.0dB)
+$SlickEqChunkData = 'VkMyIa0EAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSVk9TU2xpY2tFUSBsb3dCYW5kR2FpblBhcmFtPSIyLjUiIGxvd0JhbmRGcmVxUGFyYW09IjkwIiBsb3dCYW5kU2hhcGVQYXJhbT0iU2hlbGYiIG1pZEJhbmRHYWluUGFyYW09IjAuMCIgbWlkQmFuZEZyZXFQYXJhbT0iMTAwMCIgaGlnaEJhbmRHYWluUGFyYW09IjMuMCIgaGlnaEJhbmRGcmVxUGFyYW09Ijk1MDAiIGhpZ2hCYW5kU2hhcGVQYXJhbT0iU2hlbGYiIGVxTW9kZWxQYXJhbT0iR2VybWFuIiBlcVNhdFBhcmFtPSJPbiIgaHBGcmVxUGFyYW09IjMwIiBvdXRTYXRNb2RlbFBhcmFtPSJEZWVwIiBvdXRTYXREcml2ZVBhcmFtPSIyLjAiIG91dEdhaW5QYXJhbT0iMC4wIiBieXBhc3NQYXJhbT0iT2ZmIiBtb2RlUGFyYW09IlN0ZXJlbyIgbG93QmFuZEJ5cGFzc1BhcmFtPSJPZmYiIG1pZEJhbmRCeXBhc3NQYXJhbT0iT2ZmIiBoaWdoQmFuZEJ5cGFzc1BhcmFtPSJPZmYiIGF1dG9HYWluUGFyYW09Ik9uIiBxdWFsaXR5UGFyYW09IkZ1bGwiPjxsb2dpY2FsIGxvd0JhbmRHYWluUGFyYW09IjIuNSIgbG93QmFuZEZyZXFQYXJhbT0iOTAuMCIgbG93QmFuZFNoYXBlUGFyYW09IjAuMCIgbWlkQmFuZEdhaW5QYXJhbT0iMC4wIiBtaWRCYW5kRnJlcVBhcmFtPSIxMDAwLjAiIGhpZ2hCYW5kR2FpblBhcmFtPSIzLjAiIGhpZ2hCYW5kRnJlcVBhcmFtPSI5NTAwLjAiIGhpZ2hCYW5kU2hhcGVQYXJhbT0iMC4wIiBlcU1vZGVsUGFyYW09IjIuMCIgZXFTYXRQYXJhbT0iMS4wIiBocEZyZXFQYXJhbT0iMzAuMCIgb3V0U2F0TW9kZWxQYXJhbT0iMy4wIiBvdXRTYXREcml2ZVBhcmFtPSIyLjAiIG91dEdhaW5QYXJhbT0iMC4wIiBieXBhc3NQYXJhbT0iMC4wIiBtb2RlUGFyYW09IjEuMCIgbG93QmFuZEJ5cGFzc1BhcmFtPSIwLjAiIG1pZEJhbmRCeXBhc3NQYXJhbT0iMC4wIiBoaWdoQmFuZEJ5cGFzc1BhcmFtPSIwLjAiIGF1dG9HYWluUGFyYW09IjEuMCIgcXVhbGl0eVBhcmFtPSIwLjAiLz48cHJlc2V0cyBhY3RpdmU9IjciPjxwcmVzZXQgX05vXz0iNyIgX05hbWVfPSJNYXN0ZXJpbmcgMSIvPjwvcHJlc2V0cz48QSBfQWN0aXZlXz0iMSIvPjxCIF9BY3RpdmVfPSIwIiBfTGlua2VkXz0iMSIvPjx1bmRvLz48aW5mbyB2ZXJzaW9uPSIxLjMuOSIvPjxwYXJhbSBpbnN0YW5jZT0iVEVSIFZPUyBTbGlja0VRICgxKSIvPjwvVERSVk9TU2xpY2tFUT4A'
 $SlickEqChunkHash = '056439c79f87b5cfc0c3bb18e0f1b07f'
+# SlickEQ state of the rollback collection "Back Office (Old)" - do not retune.
+$LegacySlickEqChunkData = 'VkMyIa8EAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VERSVk9TU2xpY2tFUSBsb3dCYW5kR2FpblBhcmFtPSIyLjAiIGxvd0JhbmRGcmVxUGFyYW09IjkwIiBsb3dCYW5kU2hhcGVQYXJhbT0iU2hlbGYiIG1pZEJhbmRHYWluUGFyYW09IjEuNiIgbWlkQmFuZEZyZXFQYXJhbT0iMTAwMCIgaGlnaEJhbmRHYWluUGFyYW09IjIuMCIgaGlnaEJhbmRGcmVxUGFyYW09Ijk1MDAiIGhpZ2hCYW5kU2hhcGVQYXJhbT0iU2hlbGYiIGVxTW9kZWxQYXJhbT0iR2VybWFuIiBlcVNhdFBhcmFtPSJPbiIgaHBGcmVxUGFyYW09IjMwIiBvdXRTYXRNb2RlbFBhcmFtPSJEZWVwIiBvdXRTYXREcml2ZVBhcmFtPSIxMi4wIiBvdXRHYWluUGFyYW09IjAuMCIgYnlwYXNzUGFyYW09Ik9mZiIgbW9kZVBhcmFtPSJTdGVyZW8iIGxvd0JhbmRCeXBhc3NQYXJhbT0iT2ZmIiBtaWRCYW5kQnlwYXNzUGFyYW09Ik9mZiIgaGlnaEJhbmRCeXBhc3NQYXJhbT0iT2ZmIiBhdXRvR2FpblBhcmFtPSJPbiIgcXVhbGl0eVBhcmFtPSJGdWxsIj48bG9naWNhbCBsb3dCYW5kR2FpblBhcmFtPSIyLjAiIGxvd0JhbmRGcmVxUGFyYW09IjkwLjAiIGxvd0JhbmRTaGFwZVBhcmFtPSIwLjAiIG1pZEJhbmRHYWluUGFyYW09IjEuNiIgbWlkQmFuZEZyZXFQYXJhbT0iMTAwMC4wIiBoaWdoQmFuZEdhaW5QYXJhbT0iMi4wIiBoaWdoQmFuZEZyZXFQYXJhbT0iOTUwMC4wIiBoaWdoQmFuZFNoYXBlUGFyYW09IjAuMCIgZXFNb2RlbFBhcmFtPSIyLjAiIGVxU2F0UGFyYW09IjEuMCIgaHBGcmVxUGFyYW09IjMwLjAiIG91dFNhdE1vZGVsUGFyYW09IjMuMCIgb3V0U2F0RHJpdmVQYXJhbT0iMTIuMCIgb3V0R2FpblBhcmFtPSIwLjAiIGJ5cGFzc1BhcmFtPSIwLjAiIG1vZGVQYXJhbT0iMS4wIiBsb3dCYW5kQnlwYXNzUGFyYW09IjAuMCIgbWlkQmFuZEJ5cGFzc1BhcmFtPSIwLjAiIGhpZ2hCYW5kQnlwYXNzUGFyYW09IjAuMCIgYXV0b0dhaW5QYXJhbT0iMS4wIiBxdWFsaXR5UGFyYW09IjAuMCIvPjxwcmVzZXRzIGFjdGl2ZT0iNyI+PHByZXNldCBfTm9fPSI3IiBfTmFtZV89Ik1hc3RlcmluZyAxIi8+PC9wcmVzZXRzPjxBIF9BY3RpdmVfPSIxIi8+PEIgX0FjdGl2ZV89IjAiIF9MaW5rZWRfPSIxIi8+PHVuZG8vPjxpbmZvIHZlcnNpb249IjEuMy45Ii8+PHBhcmFtIGluc3RhbmNlPSJURVIgVk9TIFNsaWNrRVEgKDEpIi8+PC9URFJWT1NTbGlja0VRPgA='
 
 # --- Output helpers ---------------------------------------------------------
 function Write-Step([string]$msg) {
@@ -554,6 +560,9 @@ function Repair-PluginChunkData {
             if (-not $expected.ContainsKey($f.name)) { continue }
             $current = $f.settings.chunk_data
             $expected_data = $expected[$f.name].data
+            if ($sceneFile.Name -eq $LegacySceneCollectionFile -and $f.name -eq 'TDR VOS SlickEQ') {
+                $expected_data = $LegacySlickEqChunkData
+            }
             if ($current -ne $expected_data) {
                 Write-Ok ('Restoring configured state for {0} in {1}' -f $f.name, $sceneFile.Name)
                 $f.settings.chunk_data = $expected_data
@@ -589,9 +598,9 @@ function Build-SceneCollection([string]$vstDir) {
             -Id 'expander_filter' -VersionedId 'expander_filter' `
             -Settings @{
                 ratio        = 2.0
-                threshold    = -45.0
-                attack_time  = 1
-                release_time = 120
+                threshold    = -50.0
+                attack_time  = 2
+                release_time = 200
             } -Enabled $true)
 
         # 3. Noise Gate (Bangla-tuned, disabled by default - left in as a quick toggle)
@@ -632,10 +641,10 @@ function Build-SceneCollection([string]$vstDir) {
                 chunk_data  = $SlickEqChunkData
             } -Enabled $true)
 
-        # 7. Gain (+8 dB)
+        # 7. Gain (+10 dB)
         (New-FilterObject -Name 'Gain' `
             -Id 'gain_filter' -VersionedId 'gain_filter' `
-            -Settings @{ db = 8.0 } -Enabled $true)
+            -Settings @{ db = 10.0 } -Enabled $true)
 
         # 8. Limiter (-1 dB)
         (New-FilterObject -Name 'Limiter' `
@@ -861,7 +870,7 @@ CookieId=
 function Build-LegacySceneCollection([string]$vstDir) {
     # The original 5-filter chain (before we added Kotelnikov, Nova, and the
     # Noise Gate). Compressor and SlickEQ use their *old* saved state; Gain
-    # is +6 dB (not +8); Limiter is -3 dB (not -1). Noise Gate, Kotelnikov,
+    # is +6 dB (not +10); Limiter is -3 dB (not -1). Noise Gate, Kotelnikov,
     # and Nova are NOT included in this collection - it is a true rollback.
     $slickEqPath = ($vstDir + '\TDR VOS SlickEQ.dll').Replace('\', '/')
 
@@ -905,10 +914,10 @@ function Build-LegacySceneCollection([string]$vstDir) {
             -Settings @{
                 plugin_path = $slickEqPath
                 chunk_hash  = $SlickEqChunkHash
-                chunk_data  = $SlickEqChunkData
+                chunk_data  = $LegacySlickEqChunkData
             } -Enabled $true)
 
-        # 6. Gain (original +6 dB, not the new +8 dB)
+        # 6. Gain (original +6 dB, not the new +10 dB)
         (New-FilterObject -Name 'Gain' `
             -Id 'gain_filter' -VersionedId 'gain_filter' `
             -Settings @{ db = 6.0 } -Enabled $true)
@@ -1653,38 +1662,109 @@ function Stop-Obs {
         return
     }
     Write-Step 'Closing OBS Studio (so it does not overwrite the new settings)...'
-    foreach ($p in $procs) {
-        try { $p.CloseMainWindow() | Out-Null } catch { }
-    }
-    $deadline = (Get-Date).AddSeconds(10)
-    while ((Get-Date) -lt $deadline -and (Get-Process obs64, obs32 -ErrorAction SilentlyContinue)) {
-        Start-Sleep -Milliseconds 300
+    # Ask again every second: a window that is still loading, or a first-run
+    # wizard on top of the main window, ignores the first request.
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $deadline) {
+        $open = @(Get-Process obs64, obs32 -ErrorAction SilentlyContinue)
+        if ($open.Count -eq 0) { break }
+        foreach ($p in $open) { try { $p.CloseMainWindow() | Out-Null } catch { } }
+        Start-Sleep -Seconds 1
     }
     $still = Get-Process obs64, obs32 -ErrorAction SilentlyContinue
     if ($still) {
         Write-Warn 'OBS did not exit cleanly; force-closing it.'
         $still | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 2
+        # We closed it on purpose, so do not let OBS offer Safe Mode (which
+        # hides plugins) on the next start.
+        Remove-Item -Path (Join-Path (Get-ObsConfigDir) '.sentinel\run_*') -Force -ErrorAction SilentlyContinue
     }
     Write-Ok 'OBS Studio closed.'
 }
 
-function Start-Obs {
-    $obsProcess = Get-Process obs64 -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
-    if ($obsProcess) {
-        Write-Ok 'OBS Studio is already running (already configured by the auto-paste step).'
-        return
+function Test-ObsLoaded {
+    # True once an OBS started after $Since has loaded the Back Office filters
+    # with the Back Office profile (read from OBS's own log and user.ini).
+    param([string]$obsDir, [datetime]$Since, [int]$TimeoutSec = 45)
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 1
+        $log = Get-ChildItem -Path (Join-Path $obsDir 'logs\*.txt') -ErrorAction SilentlyContinue |
+            Where-Object { $_.CreationTime -ge $Since } | Sort-Object CreationTime | Select-Object -Last 1
+        if (-not $log) { continue }
+        # "Back Office (Old)" has no Kotelnikov, so this line proves the new chain.
+        $chain   = Select-String -LiteralPath $log.FullName -Pattern "filter: 'TDR Kotelnikov'" -SimpleMatch -Quiet
+        $userIni = @(Get-Content -LiteralPath (Join-Path $obsDir 'user.ini') -ErrorAction SilentlyContinue)
+        if ($chain -and ($userIni -contains "Profile=$ProfileName") -and
+            ($userIni -contains "SceneCollection=$SceneCollectionName")) { return $true }
     }
+    return $false
+}
+
+function Write-ObsConfig([string]$obsDir, [string]$vstDir) {
+    # Writes everything OBS reads at startup. OBS must be closed: it saves its
+    # own copy when it exits and would undo these files.
+    $scenesDir = Join-Path $obsDir 'basic\scenes'
+    # --- Write the scene collections -------------------------------------------
+    Write-Step 'Writing scene collections...'
+    if (-not (Test-Path $scenesDir)) {
+        New-Item -ItemType Directory -Path $scenesDir -Force | Out-Null
+    }
+
+    # 1. New collection (default, active) - 8 filters, all 3 VSTs.
+    $newJson = Build-SceneCollection $vstDir
+    $newDest = Join-Path $scenesDir $SceneCollectionFile
+    Write-Utf8NoBom -Path $newDest -Content $newJson
+    Write-Ok "Scene collection (new, default) written: $newDest"
+
+    # 2. Legacy collection (5-filter original chain, kept for rollback).
+    $oldJson = Build-LegacySceneCollection $vstDir
+    $oldDest = Join-Path $scenesDir $LegacySceneCollectionFile
+    Write-Utf8NoBom -Path $oldDest -Content $oldJson
+    Write-Ok "Scene collection (legacy)        written: $oldDest"
+
+    # --- Defensive: re-apply correct VST plugin states and bypass hash validation
+    Write-Step 'Re-applying configured VST plugin states (defensive)...'
+    Repair-PluginChunkData -scenesDir $scenesDir
+
+    Write-Step 'Ensuring OBS profile exists...'
+    Ensure-ObsProfile $obsDir
+
+    Write-Step 'Activating profile and scene collection in OBS...'
+    Update-UserIni $obsDir
+    Write-Ok 'user.ini updated - profile and collection will be active on next OBS start.'
+
+    # --- OBS Monitoring Device = CABLE Input (last, just before OBS starts) ----
+    Write-Step 'Setting OBS monitoring device to CABLE Input (advanced audio)...'
+    Set-ObsMonitoringDevice $obsDir
+}
+
+function Restart-Obs([string]$obsDir, [string]$vstDir) {
+    # Always ends with a freshly started OBS that shows the new profile. If OBS
+    # was opened while this tool was working, it still holds the old settings
+    # and saves them on exit, so close it first and write the files again.
     $exe = Get-ObsExePath
     if (-not $exe) {
         Write-Warn 'Could not find OBS Studio executable to relaunch it.'
         Write-Warn 'Please open OBS Studio manually.'
         return
     }
-    Write-Step "Launching OBS Studio: $exe"
-    Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe)
-    Start-Sleep -Seconds 2
-    Write-Ok 'OBS Studio relaunched with the new filter settings.'
+    foreach ($attempt in 1, 2) {
+        if (Get-Process obs64, obs32 -ErrorAction SilentlyContinue) {
+            Stop-Obs
+            Write-ObsConfig $obsDir $vstDir
+        }
+        Write-Step "Launching OBS Studio: $exe"
+        $since = Get-Date
+        Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe)
+        if (Test-ObsLoaded -obsDir $obsDir -Since $since) {
+            Write-Ok "OBS Studio restarted. Profile and scenes '$ProfileName' are loaded with all filters."
+            return
+        }
+        if ($attempt -eq 1) { Write-Warn 'OBS did not load the new profile yet; closing and opening it once more...' }
+    }
+    Write-Warn "Could not confirm the new profile. In OBS pick Profile > $ProfileName and Scene Collection > $SceneCollectionName."
 }
 
 # --------------------------------------------------------------------------
@@ -1816,7 +1896,8 @@ if (-not (Test-Path $obsDir)) {
     Write-Step 'OBS has no config yet - launching it once to create one...'
     Start-Process -FilePath $obsExe -WorkingDirectory (Split-Path $obsExe)
     $deadline = (Get-Date).AddSeconds(30)
-    while ((Get-Date) -lt $deadline -and -not (Test-Path $obsDir)) {
+    # user.ini is written once OBS has really started, not just created its folder.
+    while ((Get-Date) -lt $deadline -and -not (Test-Path (Join-Path $obsDir 'user.ini'))) {
         Start-Sleep -Milliseconds 500
     }
     if (-not (Test-Path $obsDir)) {
@@ -1853,6 +1934,16 @@ try {
     exit 1
 }
 
+# --- Windows audio enhancements (Voice Clarity) off for the microphone -----
+# Done before VB-CABLE, which can make itself the default microphone.
+Write-Step 'Turning off Windows audio enhancements for the microphone...'
+try {
+    & (Join-Path $ScriptDir 'Set-MicEnhancements.ps1')
+} catch {
+    Write-Warn "Could not turn them off: $($_.Exception.Message)"
+    Write-Warn 'Do it by hand: Settings > System > Sound > your microphone > Audio enhancements > Off.'
+}
+
 # --- VB-Audio Virtual Cable ------------------------------------------------
 if (-not $vbcableInstalled) {
     Write-Step 'VB-CABLE is not installed. Installing it now...'
@@ -1867,38 +1958,10 @@ if (-not $vbcableInstalled) {
     Write-Ok 'VB-CABLE already installed.'
 }
 
-# --- Write the scene collections -------------------------------------------
-Write-Step 'Writing scene collections...'
-if (-not (Test-Path $scenesDir)) {
-    New-Item -ItemType Directory -Path $scenesDir -Force | Out-Null
-}
-
-# 1. New collection (default, active) - 8 filters, all 3 VSTs.
-$newJson = Build-SceneCollection $vstDir
-$newDest = Join-Path $scenesDir $SceneCollectionFile
-Write-Utf8NoBom -Path $newDest -Content $newJson
-Write-Ok "Scene collection (new, default) written: $newDest"
-
-# 2. Legacy collection (5-filter original chain, kept for rollback).
-$oldJson = Build-LegacySceneCollection $vstDir
-$oldDest = Join-Path $scenesDir $LegacySceneCollectionFile
-Write-Utf8NoBom -Path $oldDest -Content $oldJson
-Write-Ok "Scene collection (legacy)        written: $oldDest"
-
-# --- Defensive: re-apply correct VST plugin states and bypass hash validation
-Write-Step 'Re-applying configured VST plugin states (defensive)...'
-Repair-PluginChunkData -scenesDir $scenesDir
-
-Write-Step 'Ensuring OBS profile exists...'
-Ensure-ObsProfile $obsDir
-
-Write-Step 'Activating profile and scene collection in OBS...'
-Update-UserIni $obsDir
-Write-Ok 'user.ini updated - profile and collection will be active on next OBS start.'
-
-# --- OBS Monitoring Device = CABLE Input (last, just before OBS starts) ----
-Write-Step 'Setting OBS monitoring device to CABLE Input (advanced audio)...'
-Set-ObsMonitoringDevice $obsDir
+# --- Write the OBS settings -------------------------------------------------
+# OBS may have been opened again while VB-CABLE was installing.
+if (Get-Process obs64, obs32 -ErrorAction SilentlyContinue) { Stop-Obs }
+Write-ObsConfig $obsDir $vstDir
 
 # --- VST chunks are natively embedded in scene collection ---
 Write-Step 'VST plugin states are verified and will load natively in OBS on startup.'
@@ -1918,12 +1981,13 @@ Write-Host ''
 Write-Host '  "Back Office"           <- active by default' -ForegroundColor Green
 Write-Host 'Mic filter chain (Back Office scene -> Mic/Aux):' -ForegroundColor Yellow
 Write-Host '   1. Noise Suppression  (RNNoise)        ENABLED'  -ForegroundColor Gray
-Write-Host '   2. Noise Gate         (Bangla-tuned)   disabled (toggle in OBS to enable)' -ForegroundColor Gray
-Write-Host '   3. TDR Nova                            ENABLED'  -ForegroundColor Gray
-Write-Host '   4. TDR Kotelnikov                      ENABLED'  -ForegroundColor Gray
-Write-Host '   5. TDR VOS SlickEQ                     ENABLED'  -ForegroundColor Gray
-Write-Host '   6. Gain               (built-in)       ENABLED  (+8 dB)' -ForegroundColor Gray
-Write-Host '   7. Limiter            (built-in)       ENABLED  (-1 dB)' -ForegroundColor Gray
+Write-Host '   2. Expander           (built-in)       ENABLED  (2:1, -50 dB)'  -ForegroundColor Gray
+Write-Host '   3. Noise Gate         (Bangla-tuned)   disabled (toggle in OBS to enable)' -ForegroundColor Gray
+Write-Host '   4. TDR Nova                            ENABLED'  -ForegroundColor Gray
+Write-Host '   5. TDR Kotelnikov                      ENABLED'  -ForegroundColor Gray
+Write-Host '   6. TDR VOS SlickEQ                     ENABLED'  -ForegroundColor Gray
+Write-Host '   7. Gain               (built-in)       ENABLED  (+10 dB)' -ForegroundColor Gray
+Write-Host '   8. Limiter            (built-in)       ENABLED  (-1 dB)' -ForegroundColor Gray
 Write-Host ''
 Write-Host '  "Back Office (Old)"     <- switch via Scene Collection menu' -ForegroundColor Green
 Write-Host 'Mic filter chain (Back Office (Old) scene -> Mic/Aux):' -ForegroundColor Yellow
@@ -1939,6 +2003,8 @@ Write-Host '  1. To switch collections: top menu -> Scene Collection -> pick one
 Write-Host '  2. Audio Mixer -> right-click Mic/Aux -> Filters to see the chain for the active collection.' -ForegroundColor Gray
 Write-Host '  3. The VST2 .dll files were copied from the project folder; no installer was run.' -ForegroundColor Gray
 Write-Host '  4. To pick a different mic, change Mic/Aux in Settings -> Audio.' -ForegroundColor Gray
+Write-Host '     Then make it the Windows default mic and run this tool again, so its' -ForegroundColor Gray
+Write-Host '     Windows audio enhancements are turned off too.' -ForegroundColor Gray
 Write-Host '  5. Monitoring Device (Settings > Audio > Advanced) is set to' -ForegroundColor Gray
 Write-Host '     "CABLE Input (VB-Audio Virtual Cable)" for audio monitoring.' -ForegroundColor Gray
 Write-Host ''
@@ -1953,7 +2019,7 @@ Write-Host ''
 
 $vbcableReady = $vbcableInstalled -or (Test-VBCableInstalled)
 if ($vbcableReady) {
-    Start-Obs
+    Restart-Obs $obsDir $vstDir
 } else {
     Write-Warn 'A reboot is required before OBS can use VB-CABLE.'
     Write-Warn 'After rebooting, run this tool again (or open OBS and select the Back Office scene collection).'

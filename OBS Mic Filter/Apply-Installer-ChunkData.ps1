@@ -6,7 +6,6 @@
 $ErrorActionPreference = 'Stop'
 $installerPath = Join-Path $PSScriptRoot 'Apply-Mic-Filter.ps1'
 $newScenePath  = Join-Path $env:APPDATA 'obs-studio\basic\scenes\Back Office.json'
-$oldScenePath  = Join-Path $env:APPDATA 'obs-studio\basic\scenes\Back Office (Old).json'
 
 $installerContent = Get-Content -LiteralPath $installerPath -Raw
 
@@ -19,7 +18,7 @@ $plugins = @{
 $scenes = @{
     'TDR Kotelnikov'  = @($newScenePath)
     'TDR Nova'        = @($newScenePath)
-    'TDR VOS SlickEQ' = @($newScenePath, $oldScenePath)
+    'TDR VOS SlickEQ' = @($newScenePath)   # the Old collection keeps its own state
 }
 
 function Write-Utf8NoBom {

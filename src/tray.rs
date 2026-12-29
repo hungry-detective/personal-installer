@@ -267,6 +267,12 @@ fn main_visible() -> bool {
     !h.is_null() && unsafe { IsWindowVisible(h) != 0 && IsIconic(h) == 0 && GetForegroundWindow() == h }
 }
 
+/// The window is on screen or minimized, not hidden in the tray.
+pub fn window_open() -> bool {
+    let h = S.main.load(Ordering::SeqCst) as HWND;
+    !h.is_null() && unsafe { IsWindowVisible(h) != 0 }
+}
+
 /// True once after the window was brought back from the tray.
 pub fn take_shown() -> bool {
     S.shown.swap(false, Ordering::SeqCst)
@@ -326,6 +332,11 @@ fn start_checker() {
             last = Some(Instant::now());
             // A new version of this app itself.
             if let Some(r) = crate::updater::check() {
+                // By itself, unless the user is looking at the app right now.
+                if crate::updater::auto() && !main_visible() {
+                    crate::updater::update_bg(r);
+                    continue;
+                }
                 notify(
                     &format!("Personal Installer {} is available", r.version),
                     "Open the app and click \"Update\" in the title bar. It restarts by itself.",

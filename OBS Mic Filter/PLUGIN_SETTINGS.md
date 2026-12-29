@@ -16,9 +16,9 @@ This document contains the exact broadcast settings for the 8-stage microphone f
 * **Status**: **ENABLED**
 * **Preset**: **Expander**
 * **Ratio**: **2.00:1**
-* **Threshold**: **-45.0 dB**
-* **Attack**: **1 ms**
-* **Release**: **120 ms**
+* **Threshold**: **-50.0 dB**
+* **Attack**: **2 ms**
+* **Release**: **200 ms**
 * **Output Gain**: **0.00 dB**
 * **Detection**: **RMS**
 * *Gently turns down room noise and breaths between words. Softer than a gate, so word endings stay natural.*
@@ -44,14 +44,14 @@ This document contains the exact broadcast settings for the 8-stage microphone f
 |---|---|---|---|---|---|
 | **High Pass (HP)** | 60 Hz | — | — | 24 dB/oct | Active (Master HP) |
 | **Low Pass (LP)** | 30.0 kHz | — | — | 24 dB/oct | Active (Master LP) |
-| **Band 1** (Warmth/Body) | 120 Hz | **+1.5 dB** | 0.80 | Bell | Off |
-| **Band 2** (Boxiness Clean) | 180 Hz | **-1.5 dB** | 1.00 | Bell | Off |
-| **Band 3** (Vocal Presence) | 3000 Hz (3 kHz) | **+1.8 dB** | 1.00 | Bell | **Active Dyn**: Thr -30 dB, Ratio 2.0:1, Attack 10 ms, Release 100 ms |
-| **Band 4** (De-Esser / Sibilance) | 7500 Hz (7.5 kHz) | **-2.5 dB** | 1.60 | High Shelf | **Active Dyn**: Thr -33 dB, Ratio 3.0:1, Attack 1.0 ms, Release 50 ms |
+| **Band 1** (Warmth/Body) | 120 Hz | **+2.5 dB** | 0.50 | High Shelf | On, Thr 0 dB (idle) |
+| **Band 2** (Boxiness Clean) | 180 Hz | **-1.0 dB** | 1.00 | Bell | On, Thr 0 dB (idle) |
+| **Band 3** (Vocal Presence) | 3000 Hz (3 kHz) | **+1.0 dB** | 1.00 | Bell | **Active Dyn**: Thr -30 dB, Ratio 2.0:1, Attack 10 ms, Release 100 ms |
+| **Band 4** (De-Esser / Sibilance) | 8000 Hz (8 kHz) | **-2.0 dB** | 1.60 | High Shelf | **Active Dyn**: Thr -33 dB, Ratio 3.0:1, Attack 1.0 ms, Release 50 ms |
 | **Master Gain** | — | **+5.0 dB** | — | — | Clean Output Makeup |
 | **EQ Auto Gain** | — | **ON** | — | — | Loudness compensation |
 | **Quality** | — | **Precise** | — | — | Studio linear processing |
-| **Channels / Sidechain** | — | **Mono / INT SC** | — | — | Speech-tuned internal detection |
+| **Channels / Sidechain** | — | **Stereo / INT SC** | — | — | Speech-tuned internal detection |
 
 ---
 
@@ -61,15 +61,15 @@ This document contains the exact broadcast settings for the 8-stage microphone f
 
 | Parameter | Value | Purpose |
 |---|---|---|
-| **Threshold** | **-24.0 dB** | Catches loud vocal spikes smoothly |
+| **Threshold** | **-28.0 dB** | Catches loud vocal spikes smoothly |
 | **Peak Crest** | **3.0** | Balance between peak and RMS detection |
-| **Soft Knee** | **1.5** | Transparent, non-abrupt transition into compression |
-| **Ratio** | **2.5 : 1** | Broadcast-standard vocal compression ratio |
-| **Attack** | **5.0 ms** | Fast enough to tame transients without dulling speech |
+| **Soft Knee** | **1.0** | Transparent, non-abrupt transition into compression |
+| **Ratio** | **3 : 1** | Broadcast-standard vocal compression ratio |
+| **Attack** | **1.0 ms** | Catches peaks early, so the final limiter has little left to do |
 | **Release Peak** | **80 ms** | Rapid recovery for short vocal consonants |
 | **Release RMS** | **180 ms** | Smooth body recovery for natural speech cadence |
-| **Make Up Gain** | **+6.5 dB** | Restores compressed volume to broadcast level |
-| **Out Gain** | **+3.5 dB** | Headroom calibration |
+| **Make Up Gain** | **+7.0 dB** | Restores compressed volume to broadcast level |
+| **Out Gain** | **0 dB** | Loudness is set by the Gain filter instead |
 | **Sidechain HP (Key HP)** | **80 Hz (3 dB/oct)** | Prevents low-end plosives from triggering compression |
 | **Key Stereo Diff** | **80** | Stereo image stabilization |
 | **Quality / Mode** | **Precise / Stereo** | Highest-fidelity oversampled compression |
@@ -82,13 +82,13 @@ This document contains the exact broadcast settings for the 8-stage microphone f
 
 | Parameter | Value | Purpose |
 |---|---|---|
-| **Low Band** | **+2.0 dB @ 90 Hz (Shelf)** | Sub-vocal richness and warmth |
-| **Mid Band** | **+1.6 dB @ 1000 Hz (Bell)** | Core vocal clarity and dialogue articulation |
-| **High Band** | **+2.0 dB @ 9500 Hz (Shelf)** | Smooth, airy broadcast sheen without harshness |
+| **Low Band** | **+2.5 dB @ 90 Hz (Shelf)** | Sub-vocal richness and warmth |
+| **Mid Band** | **0 dB @ 1000 Hz (Bell)** | Flat, keeps the voice natural |
+| **High Band** | **+3.0 dB @ 9500 Hz (Shelf)** | Smooth, airy broadcast sheen without harshness |
 | **High Pass Filter (HPF)** | **30 Hz (On)** | Subsonic rumble protection |
 | **EQ Model** | **German** | Characteristic musical curve with silky top end |
 | **EQ Saturation** | **ON** | Subtle analog harmonic warmth |
-| **Output Saturation** | **Model: Deep, Drive: 12.0** | Rich harmonic density for professional voiceover presence |
+| **Output Saturation** | **Model: Deep, Drive: 2.0** | Light warmth without audible distortion |
 | **Quality** | **Full** | Pristine oversampling |
 | **Auto Gain** | **ON** | Prevents output clipping across EQ boosts |
 
@@ -96,7 +96,7 @@ This document contains the exact broadcast settings for the 8-stage microphone f
 
 ## 7. Gain (Stage 7)
 * **Filter Type**: Built-in OBS Filter (`gain_filter`)
-* **Gain**: **+8.0 dB**
+* **Gain**: **+10.0 dB**
 * **Purpose**: Clean volume compensation ensuring dialogue consistently sits between -12 dB and -6 dB (OBS yellow/green target zone).
 
 ---

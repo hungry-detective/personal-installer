@@ -18,9 +18,11 @@ Get **PersonalInstaller-x.y.z.zip** from the [latest release](https://github.com
 
 ## Updates
 
-The app checks for a new version at start and every 12 hours. Click **Update** in the title bar: it downloads the new zip, verifies its SHA256, replaces its own files and folders (your settings stay) and restarts.
+The app checks for a new version at start and every 12 hours, and updates itself: it downloads the new zip (continuing after a dropped connection), verifies its SHA256, replaces its own files and restarts. It waits for running installs to finish first. If a file can't be replaced, the old version is put back.
 
-Update info is read from `latest.json` attached to the newest release, a normal file download that GitHub doesn't rate-limit. If that fails it tries the copy of `latest.json` in this repo (raw and jsDelivr), and only then the GitHub API.
+Your settings, and the OBS backups in `OBS Mic Filter\archive`, are kept. To update by hand instead, turn off **Update Personal Installer automatically** in Settings and click **Update** in the title bar when it appears.
+
+Update info is read from `latest.json` attached to the newest release, a normal file download that GitHub doesn't rate-limit. If that fails it tries the copy of `latest.json` in this repo (raw and jsDelivr), and only then the GitHub API. The zip itself is always a direct download, never an API call.
 
 ## Building
 

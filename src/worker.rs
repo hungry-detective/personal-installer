@@ -41,7 +41,10 @@ impl Job {
 }
 
 pub fn spawn(job: Job, apps: Vec<AppDef>, c: Ctx) {
+    // Taken before the thread starts, so an app update can't slip in between.
+    let job_guard = crate::updater::job();
     thread::spawn(move || {
+        let _job = job_guard;
         // A panic must never leave the window stuck in "busy".
         let c2 = c.clone();
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job, &apps, &c2)));
