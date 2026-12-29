@@ -1,6 +1,6 @@
 {
-    "version":  "1.1.0",
-    "url":  "https://github.com/hungry-detective/personal-installer/releases/download/v1.1.0/PersonalInstaller-1.1.0.zip",
-    "sha256":  "1330772158af477b8a9b7d2ccfd8d2f39acc8457668cc26cba874aa550d06733",
-    "notes":  "New: Portable apps tab (install, update and open DownloadCraft, Shobdo Calok and Totthodhara). My apps as cards, cleaner title bar, search and categories in one row. Mic filter: Remove keeps OBS, faster OBS install with no GitHub limit, silent VB-Cable install, mixer stays horizontal."
+    "version":  "1.2.0",
+    "url":  "https://github.com/hungry-detective/personal-installer/releases/download/v1.2.0/PersonalInstaller-1.2.0.zip",
+    "sha256":  "a562dcbb58c506d033bcfc050247537d11cc7ac5913aafdee201756008e1a664",
+    "notes":  "New: Personal Installer now updates itself (you can turn this off in Settings). Your ticks and settings are now remembered. PowerToys and EverythingPowerToys start unticked. Start with Windows is now really quiet. Mic filter: deeper, more natural sound, Windows mic enhancements turned off, OBS restarts with the right profile. Updating from 1.1.0: if you installed the mic filter from the app, copy the OBS Mic Filter\\archive folder first if you want to keep your old OBS backups."
 }
